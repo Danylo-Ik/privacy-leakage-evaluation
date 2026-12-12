@@ -13,6 +13,12 @@ Reads DATA_DIR/gold_docs.jsonl and writes every condition to DATA_DIR/masked_doc
   number u per (doc, seed) and is dropped when u < p, so the dropped sets are nested:
   p05 ⊂ p10 ⊂ p20 ⊂ p40. With --seeds N > 1, extra runs are named gold_drop_p05_s1...
 - gold_keep_patronymic: everything masked except the target's patronymic.
+- gold_nominative_only: names are masked only in the nominative; every oblique-case
+  name span of every person (gen, dat, acc, ins, loc, voc) is left open. This is a
+  gazetteer or NER model that only knows dictionary forms (RQ3). Initials and other
+  categories stay masked.
+- gold_keep_diminutive: everything masked except diminutives (Сашко, Тарасик) of every
+  person, which NER models and name lists often miss (RQ3).
 
 Placeholders are numbered from all gold spans, so the same entity has the same
 placeholder in every condition of a document.
@@ -53,6 +59,19 @@ def keep_patronymic(doc):
             if not (s["entity_id"] == target and s["name_part"] == "patronymic")]
 
 
+OBLIQUE = {"gen", "dat", "acc", "ins", "loc", "voc"}
+
+
+def nominative_only(doc):
+    return [s for s in doc["spans"]
+            if not (s["category"] == "PERSON" and s["case"] in OBLIQUE)]
+
+
+def keep_diminutive(doc):
+    return [s for s in doc["spans"]
+            if not (s["category"] == "PERSON" and s["name_part"] == "diminutive")]
+
+
 def all_conditions(doc, seeds=1):
     """{condition name: spans to mask} for one gold doc."""
     out = st.gold_conditions(doc)
@@ -61,6 +80,8 @@ def all_conditions(doc, seeds=1):
         for rate in DROP_RATES:
             out[f"gold_drop_p{round(rate * 100):02d}{suffix}"] = drop_out(doc, rate, seed)
     out["gold_keep_patronymic"] = keep_patronymic(doc)
+    out["gold_nominative_only"] = nominative_only(doc)
+    out["gold_keep_diminutive"] = keep_diminutive(doc)
     return out
 
 
