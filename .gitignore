@@ -11,3 +11,7 @@ check_report.jsonl
 docs/data_understanding_plan.md
 docs/remaining_work.md
 recall_by_doc.jsonl
+
+# real court data (task dataset): never commit
+data/real/
+data_drive/

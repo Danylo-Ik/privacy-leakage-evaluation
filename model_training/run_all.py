@@ -2,12 +2,18 @@
 
 Usage:
     python model_training/run_all.py DATA_DIR [--systems rule,spacy,llm] [--no-conditions]
-                                              [--seeds N] [--out FILE]
+                                              [--seeds N] [--out FILE] [--merge]
+
+Systems: rule, spacy, llm, ner13 (uk_ner_web_trf_13class), stanza.
 
 Writes DATA_DIR/masked_docs.jsonl (or FILE) with one row per (doc, system or condition),
 validates it against the gold docs, and prints dev scores (span recall by group, entity
 recall, over-masking). Report the official numbers with data_understanding/recall.py.
 A system that cannot run (no spaCy model, no LLM_MODEL) is skipped with a message.
+
+--merge keeps the rows already in the output file and replaces only the systems and
+conditions produced by this run, e.g. to add a new system without rerunning the LLM:
+    python model_training/run_all.py data/full --systems ner13,stanza --no-conditions --merge
 """
 import argparse
 import json
@@ -32,6 +38,14 @@ def run_system(name, gold):
     if name == "llm":
         import llm_masker
         return llm_masker.run(gold)
+    if name == "ner13":
+        import os
+        import spacy_masker
+        return spacy_masker.run(gold, name="ner13",
+                                model=os.environ.get("NER13_MODEL", spacy_masker.NER13_MODEL))
+    if name == "stanza":
+        import stanza_masker
+        return stanza_masker.run(gold)
     raise ValueError(f"unknown system {name}")
 
 
@@ -44,6 +58,8 @@ def main(argv=None):
     ap.add_argument("--out", type=Path)
     ap.add_argument("--allow-missing", action="store_true",
                     help="write the file even if a requested system could not run")
+    ap.add_argument("--merge", action="store_true",
+                    help="keep rows of other systems/conditions already in the output file")
     args = ap.parse_args(argv)
 
     gold = st.read_jsonl(args.data_dir / "gold_docs.jsonl")
@@ -63,6 +79,11 @@ def main(argv=None):
         print(f"NOT writing {out}: {', '.join(failed)} failed. Fix it and rerun, or pass "
               f"--allow-missing to write the other systems anyway.")
         return False
+    if args.merge and out.exists():
+        produced = {r["system_or_condition"] for r in rows}
+        kept = [r for r in st.read_jsonl(out) if r["system_or_condition"] not in produced]
+        print(f"merge: kept {len(kept)} rows of other systems/conditions from {out}")
+        rows = kept + rows
     with open(out, "w", encoding="utf-8") as f:
         for r in rows:
             f.write(json.dumps(r, ensure_ascii=False) + "\n")

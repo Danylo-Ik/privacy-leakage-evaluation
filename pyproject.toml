@@ -15,11 +15,12 @@ dependencies = [
 dev = ["pytest"]
 # plots: `uv sync --group evaluation`
 evaluation = ["matplotlib"]
-# the spaCy masker, about 1.5 GB with torch: `uv sync --group masking`
+# the spaCy and Stanza maskers, about 1.5 GB with torch: `uv sync --group masking`
 masking = [
     "spacy>=3.8,<3.9",
     "spacy-transformers",
     "uk-core-news-trf",
+    "stanza",
 ]
 
 [tool.uv]

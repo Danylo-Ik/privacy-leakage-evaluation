@@ -210,3 +210,61 @@ def test_run_all_rule_only(tmp_path):
     assert run_all.main([str(st.SEED_DIR), "--systems", "rule", "--out", str(out)])
     rows = st.read_jsonl(out)
     assert {r["system_or_condition"] for r in rows} >= {"rule", "gold_full", "gold_drop_p20"}
+
+
+# ---------- ner13 and stanza (fake model output, no model download) ----------
+
+import spacy_masker  # noqa: E402
+import stanza_masker  # noqa: E402
+
+NER_TEXT = ("Тракторист Остап Межиришин із Харкова отримав 5000 грн "
+            "за статтею 40 Кодексу законів про працю.")
+
+
+def ent_at(text, surface, label):
+    i = text.index(surface)
+    return i, i + len(surface), label
+
+
+def test_ner13_labels_mask_jobs_and_skip_documents():
+    ents = [ent_at(NER_TEXT, "Тракторист", "JOB"), ent_at(NER_TEXT, "Остап Межиришин", "PERS"),
+            ent_at(NER_TEXT, "Харкова", "LOC"), ent_at(NER_TEXT, "5000 грн", "MON"),
+            ent_at(NER_TEXT, "Кодексу законів про працю", "DOC")]
+    doc = SimpleNamespace(ents=[SimpleNamespace(start_char=a, end_char=b, label_=lab)
+                                for a, b, lab in ents])
+    got = found(NER_TEXT, spacy_masker.mask_spans(NER_TEXT, doc))
+    assert ("DEM", "Тракторист") in got and ("PERSON", "Остап Межиришин") in got
+    assert ("LOC", "Харкова") in got
+    assert not any("Кодексу" in t for _, t in got)
+    row = common.to_row("X", "ner13", NER_TEXT, spacy_masker.mask_spans(NER_TEXT, doc))
+    assert "Тракторист" not in row["masked_text"] and "Кодексу законів" in row["masked_text"]
+
+
+def test_stanza_masker_with_fake_pipeline():
+    ents = [ent_at(NER_TEXT, "Остап Межиришин", "PERS"), ent_at(NER_TEXT, "Харкова", "LOC")]
+
+    def fake_nlp(text):
+        return SimpleNamespace(ents=[SimpleNamespace(start_char=a, end_char=b, type=lab)
+                                     for a, b, lab in ents])
+
+    rows = stanza_masker.run([{"doc_id": "X", "text": NER_TEXT}], nlp=fake_nlp)
+    m = rows[0]["masked_text"]
+    assert rows[0]["system_or_condition"] == "stanza"
+    assert "Межиришин" not in m and "Харкова" not in m and "Тракторист" in m
+
+
+def test_run_all_merge_keeps_other_systems(tmp_path):
+    out = tmp_path / "masked.jsonl"
+    assert run_all.main([str(st.SEED_DIR), "--systems", "rule", "--out", str(out)])
+    before = st.read_jsonl(out)
+    old = [r for r in before if r["system_or_condition"] == "gold_full"]
+    for r in old:
+        r["system_or_condition"] = "pretend_llm"  # stands in for rows we cannot recompute
+    with open(out, "w", encoding="utf-8") as f:
+        for r in before:
+            f.write(json.dumps(r, ensure_ascii=False) + "\n")
+    assert run_all.main([str(st.SEED_DIR), "--systems", "rule", "--no-conditions",
+                         "--out", str(out), "--merge"])
+    after = st.read_jsonl(out)
+    names = [r["system_or_condition"] for r in after]
+    assert names.count("pretend_llm") == len(old) and names.count("rule") == len(old)
