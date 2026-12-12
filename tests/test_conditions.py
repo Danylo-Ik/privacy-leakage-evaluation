@@ -33,7 +33,8 @@ def test_all_conditions_validate(seed):
     names = {r["system_or_condition"] for r in masked}
     for n in ("gold_full", "gold_di_only", "gold_edrsr_policy", "gold_miss_one_oblique",
               "gold_drop_p05", "gold_drop_p10", "gold_drop_p20", "gold_drop_p40",
-              "gold_drop_p05_s1", "gold_keep_patronymic"):
+              "gold_drop_p05_s1", "gold_keep_patronymic", "gold_nominative_only",
+              "gold_keep_diminutive"):
         assert n in names
 
 
@@ -92,3 +93,24 @@ def test_placeholders_stable_across_conditions(seed):
             for m in rows[("D002", "gold_full")]["masked_spans"]}
     for m in rows[("D002", "gold_drop_p40")]["masked_spans"]:
         assert full[(m["start"], m["end"])] == m["placeholder"]
+
+
+def test_nominative_only_leaves_every_oblique_name_open(seed):
+    _, gold, masked = seed
+    rows = {(r["doc_id"], r["system_or_condition"]): r for r in masked}
+    for d in gold:
+        holes = unmasked(d, cd.nominative_only(d))
+        oblique = {(s["start"], s["end"]) for s in d["spans"]
+                   if s["category"] == "PERSON" and s["case"] in cd.OBLIQUE}
+        assert holes == oblique
+    d2 = rows[("D002", "gold_nominative_only")]["masked_text"]
+    assert "Ковальчинського" in d2 or "Тараса" in d2
+
+
+def test_keep_diminutive_leaves_only_diminutives(seed):
+    _, gold, masked = seed
+    for d in gold:
+        holes = unmasked(d, cd.keep_diminutive(d))
+        assert holes == {(s["start"], s["end"]) for s in d["spans"]
+                         if s["category"] == "PERSON" and s["name_part"] == "diminutive"}
+    assert any(unmasked(d, cd.keep_diminutive(d)) for d in gold)
