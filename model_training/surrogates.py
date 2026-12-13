@@ -3,6 +3,7 @@
 Usage:
     python model_training/surrogates.py DATA_DIR [--bases gold_full,rule,spacy,llm,stanza,ner13]
                                                  [--modes naive,aware] [--out FILE]
+    python model_training/surrogates.py data/real --texts texts.jsonl --bases ner13 --modes aware
 
 Takes existing rows of DATA_DIR/masked_docs.jsonl (the "bases") and replaces every ОСОБА_n
 span with a made-up name. Other placeholders (МІСЦЕ_n, КОД_n, ...) stay. New rows are
@@ -366,9 +367,11 @@ def main(argv=None):
     ap.add_argument("--bases", default="gold_full,rule,spacy,llm,stanza,ner13")
     ap.add_argument("--modes", default="naive,aware")
     ap.add_argument("--out", type=Path)
+    ap.add_argument("--texts", default="gold_docs.jsonl",
+                    help="file in DATA_DIR with doc_id and text (texts.jsonl for data/real)")
     args = ap.parse_args(argv)
 
-    gold = st.read_jsonl(args.data_dir / "gold_docs.jsonl")
+    gold = st.read_jsonl(args.data_dir / args.texts)
     path = args.data_dir / "masked_docs.jsonl"
     rows = st.read_jsonl(path)
     bases = [b for b in args.bases.split(",") if b]

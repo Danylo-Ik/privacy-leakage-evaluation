@@ -15,6 +15,13 @@ LLM_*, so the masker can use a different model than data generation:
     MASK_LLM_BASE_URL, MASK_LLM_MODEL, MASK_LLM_API_KEY  (OpenAI-compatible endpoint)
     MASK_LLM_MAX_TOKENS  reply budget, thinking included (default 8000)
     MASK_LLM_NO_THINK=1  ask Qwen3-style models to skip thinking (faster)
+    MASK_LLM_WORKERS     requests sent at once (default 8)
+    MASK_LLM_CHUNK_CHARS longer texts are sent in pieces of about this size (default 6000)
+
+Long texts (court decisions) are cut at paragraph ends into pieces that fit the context;
+each piece gets its own call, and people, places and organisations named in several
+pieces are joined into one entity when their names share a word stem. Texts up to the
+chunk size (all synthetic documents) are sent whole, exactly as before.
 Responses are cached in .cache/llm/ keyed by (model, prompt, params).
 """
 import hashlib
@@ -63,7 +70,8 @@ def settings():
     return {"base_url": get("LLM_BASE_URL"), "model": get("LLM_MODEL"),
             "api_key": get("LLM_API_KEY", "none"),
             "max_tokens": int(get("LLM_MAX_TOKENS", "8000")),
-            "no_think": env.get("MASK_LLM_NO_THINK", "") not in ("", "0")}
+            "no_think": env.get("MASK_LLM_NO_THINK", "") not in ("", "0"),
+            "chunk_chars": int(env.get("MASK_LLM_CHUNK_CHARS", "6000"))}
 
 
 # ---------- model call ----------
@@ -221,34 +229,101 @@ def spans_from_entities(text, entities):
 
 # ---------- running ----------
 
+def chunks(text, size=6000):
+    """The text cut into pieces of at most about `size` characters, at paragraph ends
+    (sentence ends inside a very long paragraph). A short text is one piece."""
+    if len(text) <= size:
+        return [text]
+    out, cur = [], ""
+    for para in re.split(r"(?<=\n)", text):
+        while len(para) > size:
+            cut = para.rfind(". ", 0, size)
+            cut = cut + 2 if cut > size // 2 else size
+            if cur:
+                out.append(cur)
+                cur = ""
+            out.append(para[:cut])
+            para = para[cut:]
+        if cur and len(cur) + len(para) > size:
+            out.append(cur)
+            cur = ""
+        cur += para
+    if cur:
+        out.append(cur)
+    return out
+
+
+def name_stems(entity):
+    return {common.stem(w) for m in entity["mentions"]
+            for w in re.findall(rf"[{UPPER}][\w’-]{{2,}}", m)}
+
+
+def merge_pieces(per_piece):
+    """One entity list from the lists of several pieces of a text: a PERSON, LOC or ORG
+    joins an entity of the same category from an earlier piece when they share a stem."""
+    out = []
+    for k, ents in enumerate(per_piece):
+        for e in ents:
+            stems = name_stems(e) if e["category"] in GROUPED else set()
+            hit = next((o for o in out if o["category"] == e["category"] and stems
+                        and k not in o["_pieces"] and o["_stems"] & stems), None)
+            if hit:
+                hit["mentions"] = list(dict.fromkeys(hit["mentions"] + e["mentions"]))
+                hit["_stems"] |= stems
+                hit["_pieces"].add(k)
+            else:
+                out.append(dict(e, _stems=stems, _pieces={k}))
+    return [{k: v for k, v in e.items() if not k.startswith("_")} for e in out]
+
+
+def ask(prompt, model, client, cfg):
+    """(entities, status) for one prompt, with the no-thinking retry."""
+    ents, how = parse_entities(cached_chat(prompt, model, client, cfg=cfg))
+    if how == "ok":
+        return ents, "ok"
+    ents2, how2 = parse_entities(cached_chat(prompt, model, client, cfg=cfg, fallback=True))
+    if how2 == "ok":
+        return ents2, "retry"
+    if how2 == "salvaged" and how == "failed":
+        return ents2, "salvaged"
+    return ents, how
+
+
+STATUS_ORDER = ("ok", "retry", "salvaged", "failed")
+
+
 def mask_doc(doc, model=None, client=None, template=None, cfg=None):
     """Return (system spans, mentions not found in the text, status).
 
     status: "ok"; "retry" (first answer unusable, the no-thinking retry worked);
     "salvaged" (only a cut-off answer, complete mentions recovered from it);
     "failed" (nothing usable: the document is left unmasked and must be flagged).
+    A text sent in pieces gets the worst status of its pieces, or "partial" when some
+    pieces failed and others did not (those pieces are unmasked).
     """
     cfg = cfg or settings()
     model = model or cfg["model"]
     if not model or (client is None and not cfg["base_url"]):
         raise RuntimeError("set MASK_LLM_BASE_URL and MASK_LLM_MODEL (or LLM_*) in .env")
-    prompt = prompt_for(doc["text"], template)
-    ents, how = parse_entities(cached_chat(prompt, model, client, cfg=cfg))
-    status = how
-    if how != "ok":
-        ents2, how2 = parse_entities(cached_chat(prompt, model, client, cfg=cfg, fallback=True))
-        if how2 == "ok":
-            ents, status = ents2, "retry"
-        elif how2 == "salvaged" and how == "failed":
-            ents, status = ents2, "salvaged"
+    pieces = chunks(doc["text"], cfg.get("chunk_chars", 6000))
+    answers = [ask(prompt_for(p, template), model, client, cfg) for p in pieces]
+    statuses = [s for _, s in answers]
+    if len(pieces) == 1:
+        ents, status = answers[0]
+    else:
+        ents = merge_pieces([e for e, _ in answers])
+        status = max(statuses, key=STATUS_ORDER.index)
+        if status == "failed" and not all(s == "failed" for s in statuses):
+            status = "partial"
     spans, missing = spans_from_entities(doc["text"], ents)
     return spans, missing, status
 
 
-def run(gold_docs, name="llm", model=None, client=None, workers=8):
+def run(gold_docs, name="llm", model=None, client=None, workers=None):
     """Rows for masked_docs.jsonl. Each row carries llm_status; a row whose status is
     "failed" is unmasked and also gets llm_failed: true, so it can be excluded."""
     cfg = settings()
+    workers = workers or int(os.environ.get("MASK_LLM_WORKERS", "8"))
 
     def one(d):
         spans, missing, status = mask_doc(d, model, client, cfg=cfg)
