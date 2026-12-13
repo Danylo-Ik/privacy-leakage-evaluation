@@ -28,6 +28,46 @@ uv run model_training/surrogates.py data/full                     # bases: gold_
 uv run model_training/surrogates.py data/full --bases gold_full --modes aware
 ```
 
+## Combined masker (RQ4)
+
+`combine.py` builds `ner13+llm` from the finished `ner13` and `llm` rows: every span either system masked, one placeholder per person across both. `run_all.py` and `mask_real.py` rebuild it whenever `ner13` or `llm` is run; to rebuild by hand: `uv run model_training/combine.py data/full`. On `data/full` it hides 0.81 of QI spans (ner13 0.62) and fully protects 12% of targets (every other system ~0%), at 0.10 over-masking.
+
+## Real decisions (RQ4, real data)
+
+`mask_real.py` runs the maskers on any JSONL of texts, e.g. the 240 test decisions; the id and text fields are guessed and printed. Output goes to `data/real/` (gitignored, never committed). Gold annotations are not needed to mask; `score_real.py` scores against the test set's own annotations and prints numbers only. Long texts are sent to the LLM in pieces of about 6,000 characters (`MASK_LLM_CHUNK_CHARS`), cut at paragraph ends.
+
+```
+uv run model_training/mask_real.py PATH/TO/court_cases.jsonl --systems rule,spacy,stanza,ner13   # Mac, no GPU
+uv run model_training/mask_real.py PATH/TO/court_cases.jsonl --systems llm --merge                # needs the GPU server
+```
+
+```
+uv run model_training/score_real.py data_drive/test/240-deanonymized-court-decisions_pii-test.jsonl   # writes data/real/scores.csv
+```
+
+On the 240 test decisions (share of gold mentions hidden; "persons" = people with every mention hidden; "all persons" = decisions in which every person is fully hidden; 95% bootstrap intervals in `scores.csv`):
+
+| system | mentions | persons | all persons | over-masking |
+|---|---|---|---|---|
+| rule | 0.81 | 0.99 | 0.93 | 0.56 |
+| spacy | 0.91 | 0.94 | 0.79 | 0.71 |
+| stanza | 0.91 | 0.97 | 0.86 | 0.75 |
+| ner13 | 0.93 | 0.92 | 0.74 | 0.72 |
+| llm | 0.96 | 0.96 | 0.86 | 0.70 |
+| ner13+llm | 0.99 | 1.00 | 0.98 | 0.74 |
+
+Over-masking is high for every system mostly because the registry leaves dates, courts and judges visible. The LLM run: ok=228, retry=12, failed=0; some names were skipped because the model copied them with a typo (a changed letter, a Latin "a"), so they could not be found in the text.
+
+## Gender (RQ3)
+
+`gender_marks.py` counts words that show a masked person's gender (past-tense verbs, feminine role nouns, pronouns) in sentences about a masked person or a first-person narrator. `neutral.py` asks the masking LLM to rewrite `gold_full` without them (prompt `docs/prompts/neutral_v2.md`; v1 lost 2 of 3 pilot rewrites because it counted a placeholder repeated in place of a pronoun as an error); rows `gold_full_neutral` keep the placeholders and the base spans, so the attacker's gender guess on them is the upper bound of what removing grammar can achieve. Rewrites without thinking; a rewrite that still has markers gets up to two fix rounds with thinking (`docs/prompts/neutral_fix_v1.md`), and one that keeps losing a placeholder a last try with thinking. On `data/full`: 137 of 146 usable (9 have `neutral_failed: true`, exclude them), gender markers 5.4 → 1.2 per document, documents with any 0.49. Most of what is left is the court ("суд дійшов", "встановив") or not about a person; 4 pronouns remain. Masculine role nouns ("переможцем") are kept as generic forms.
+
+```
+uv run model_training/gender_marks.py data/full --systems gold_full,gold_full_neutral
+uv run model_training/neutral.py data/full --limit 3     # look at 3 rewrites, writes nothing
+uv run model_training/neutral.py data/full
+```
+
 ## Systems
 
 | system | finds names with | finds codes, dates, amounts, addresses with |

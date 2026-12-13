@@ -4,7 +4,8 @@ Usage:
     python model_training/run_all.py DATA_DIR [--systems rule,spacy,llm] [--no-conditions]
                                               [--seeds N] [--out FILE] [--merge]
 
-Systems: rule, spacy, llm, ner13 (uk_ner_web_trf_13class), stanza.
+Systems: rule, spacy, llm, ner13 (uk_ner_web_trf_13class), stanza; ner13+llm is rebuilt
+from their rows (combine.py) whenever ner13 or llm is run.
 
 Writes DATA_DIR/masked_docs.jsonl (or FILE) with one row per (doc, system or condition),
 validates it against the gold docs, and prints dev scores (span recall by group, entity
@@ -23,6 +24,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import common  # noqa: E402
+import combine  # noqa: E402
 import conditions  # noqa: E402
 
 st = common.st
@@ -84,6 +86,12 @@ def main(argv=None):
         kept = [r for r in st.read_jsonl(out) if r["system_or_condition"] not in produced]
         print(f"merge: kept {len(kept)} rows of other systems/conditions from {out}")
         rows = kept + rows
+    # combined systems are rebuilt whenever one of their parts was run now
+    ran = set(args.systems.split(","))
+    pairs = [p for p in combine.PAIRS if ran & set(p.split("+"))]
+    if pairs:
+        rows = [r for r in rows if r["system_or_condition"] not in pairs]
+        rows += combine.add_pairs(rows, {d["doc_id"]: d["text"] for d in gold}, pairs)
     with open(out, "w", encoding="utf-8") as f:
         for r in rows:
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
