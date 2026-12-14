@@ -75,8 +75,8 @@ Results go to `data/full/attacks/` (format in `docs/SCHEMA.md`). `--dry-run` cou
 `modal_attacks.py` runs the same commands on a Modal H100. One container serves the attacker with vLLM 0.33 on localhost (16k context, the gpt-oss reasoning parser) and runs `run_attacks.py` against it, so no endpoint or API key is involved. It needs the Modal CLI (`uv tool install modal`, then `modal setup`).
 
 ```
-modal run evaluation/modal_attacks.py --conditions stanza --limit 3      # pilot
-modal run --detach evaluation/modal_attacks.py                           # every missing call, all tasks
+modal run evaluation/modal_attacks.py::main --conditions stanza --limit 3   # pilot
+modal run --detach evaluation/modal_attacks.py::main                     # every missing call, all tasks
 modal run evaluation/modal_attacks.py::fetch                             # copy the results back
 ```
 

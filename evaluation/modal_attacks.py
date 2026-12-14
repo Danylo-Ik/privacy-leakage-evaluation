@@ -1,9 +1,9 @@
 """Run the attacks on a Modal GPU: vLLM and the attack runner in one container.
 
 Usage (needs the Modal CLI, `uv tool install modal`, and `modal setup` once):
-    modal run evaluation/modal_attacks.py --limit 3 --conditions stanza       # pilot
-    modal run --detach evaluation/modal_attacks.py                            # everything missing
-    modal run --detach evaluation/modal_attacks.py --tasks reid,attr --conditions stanza,ner13
+    modal run evaluation/modal_attacks.py::main --limit 3 --conditions stanza       # pilot
+    modal run --detach evaluation/modal_attacks.py::main                          # everything missing
+    modal run --detach evaluation/modal_attacks.py::main --tasks reid,attr --conditions stanza,ner13
     modal run evaluation/modal_attacks.py::fetch                              # volume -> data/full/attacks
 
 The container serves the attacker with vLLM on localhost (same version and settings as the
