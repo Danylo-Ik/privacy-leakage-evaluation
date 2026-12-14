@@ -70,6 +70,18 @@ Results go to `data/full/attacks/` (format in `docs/SCHEMA.md`). `--dry-run` cou
 - Failed calls leave no row. After ten of them the run stops; the same command continues it.
 - `unmasked` attacks the original text. It should be close to 100% for N = 10; if not, the attack itself does not work.
 
+### On Modal
+
+`modal_attacks.py` runs the same commands on a Modal H100. One container serves the attacker with vLLM 0.33 on localhost (16k context, the gpt-oss reasoning parser) and runs `run_attacks.py` against it, so no endpoint or API key is involved. It needs the Modal CLI (`uv tool install modal`, then `modal setup`).
+
+```
+modal run evaluation/modal_attacks.py --conditions stanza --limit 3      # pilot
+modal run --detach evaluation/modal_attacks.py                           # every missing call, all tasks
+modal run evaluation/modal_attacks.py::fetch                             # copy the results back
+```
+
+The results stay in the Modal volume `attack-results`. On the first run each attack file there starts as a copy of `data/full/attacks/`, and later runs continue it. A run that ends normally copies the files back into `data/full/attacks/`; after `--detach`, `fetch` does it. Model weights are kept in the volume `hf-cache`, so only the first start downloads them.
+
 ## Scoring
 
 ```
