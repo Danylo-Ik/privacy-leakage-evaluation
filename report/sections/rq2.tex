@@ -1,0 +1,44 @@
+\section{RQ2: how fast does risk grow as masking becomes less complete?}
+\label{sec:rq2}
+
+\subsection{Setup}
+Starting from \cond{gold_full}, the drop-out conditions leave a random 5, 10, 20 or 40\% of the name mentions open. Two single leaks are tested apart: one oblique-case name mention left open (\cond{gold_miss_one_oblique}) and the patronymic left open everywhere (\cond{gold_keep_patronymic}). Metrics are top-1 re-identification and the share of documents with $k = 1$. Expected result: not linear; the first few leaks cost the most, and one leaked name nearly identifies the person.
+
+\subsection{Results on synthetic data}
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lrrrr}
+\toprule
+Version & Mentions masked & Persons protected & $k{=}1$ & Top-1, $N{=}100$ \\
+\midrule
+all masked & 100 & 100 & 0.0 & 13.7 [8.2--19.2] \\
+5\% left open & 95.4 & 91.3 & 9.6 & 35.6 [28.1--43.2] \\
+10\% left open & 91.7 & 84.7 & 19.2 & 46.6 [39.0--54.8] \\
+20\% left open & 79.6 & 67.2 & 47.3 & 67.8 [60.3--75.3] \\
+40\% left open & 58.0 & 40.8 & 84.2 & 88.4 [82.9--93.8] \\
+\midrule
+one oblique name left & 85.5 & 71.0 & 35.6 & 74.0 [66.4--80.8] \\
+patronymic left & 75.4 & 71.2 & 0.0 & 65.8 [58.2--73.3] \\
+\bottomrule
+\end{tabular}
+\caption{Incomplete masking (\%). All quasi-identifiers stay masked in these conditions.}
+\label{tab:rq2}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{dropout}
+\caption{Re-identification and $k = 1$ against the share of name mentions left open; single leaks on the right.}
+\label{fig:dropout}
+\end{figure}
+
+Risk does not grow linearly (\cref{tab:rq2,fig:dropout}). Leaving 5\% of the mentions open moves top-1 from 13.7\% to 35.6\%. Most documents are untouched by such a small drop-out; in the 71 documents where it left at least one mention open, top-1 is 54.9\%, and at 10\% it is 55.0\% in 109 documents. One open mention is about as costly as several.
+
+Single leaks show the same. One oblique-case name mention left open gives 74.0\%, although 85.5\% of the mentions are masked. The patronymic alone gives 65.8\%, although no document has $k = 1$ and the median $k$ is 35. The two measures count different things: $k$ counts matches among 2,000 people, the attacker chooses among 100. In such a list a median of three people share the target's patronymic, and in 62\% of the lists the target is the only one of them with the same type of event.
+
+\subsection{Real data}
+% Synthetic risk per QI type next to its frequency in the registry decisions (from the
+% registry counts): what the registry's masking leaves in practice.
+\tbd{Synthetic risk per QI type next to its frequency in the registry}

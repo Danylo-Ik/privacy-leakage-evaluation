@@ -1,0 +1,16 @@
+\section{Data}
+\label{sec:data}
+
+\subsection{Synthetic population and documents}
+% population.csv: about 2,000 fictional people; 150 targets, each with an event and 1-3
+% look-alikes (same gender, birth year, oblast, occupation).
+% Fact plans, generation with Gemma 4 31B, inline annotation, checks; manual check of 20 documents.
+% Final corpus: 146 documents (50 news, 49 forum, 47 court), 3,044 annotated spans
+% (2,100 direct identifiers, 944 quasi-identifiers).
+\tbd{Population, generation, annotation scheme, corpus statistics table}
+
+\subsection{Real data}
+% 240 test decisions with gold annotations (3,685 entities, 862 persons), used for evaluation only.
+% 44,758 published registry decisions from 2024, already masked with ОСОБА_n; counts only.
+% No attacks on real decisions; no tuning on the test decisions.
+\tbd{Test decisions, registry decisions, how they are used}

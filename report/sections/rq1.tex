@@ -1,0 +1,53 @@
+\section{RQ1: does mention-level recall hide person-level failure?}
+\label{sec:rq1}
+
+\subsection{Setup}
+Inputs are the masking systems and the three gold conditions that mask every name: everything (\cond{gold_full}), direct identifiers only (\cond{gold_di_only}) and the registry policy (\cond{gold_edrsr_policy}). We compare mention-level recall, entity-level recall and QI recall with the share of uniquely identifiable documents ($k = 1$) and with re-identification. Expected result: a large gap, since recall counts names while re-identification also uses quasi-identifiers. On real data, the same recall split is computed on the 240 test decisions.
+
+\subsection{Results on synthetic data}
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lrrrrrr}
+\toprule
+ & \multicolumn{3}{c}{Recall (\%)} & & \multicolumn{2}{c}{Top-1 (\%)} \\
+\cmidrule(lr){2-4}\cmidrule(lr){6-7}
+Version & Mentions & Persons & QI & $k{=}1$ (\%) & $N{=}100$ & $N{=}10$ \\
+\midrule
+rule-based & 98.1 & 97.0 & 50.0 & 38.4 & 61.6 [54.1--69.2] & 91.8 \\
+spaCy NER & 95.9 & 91.8 & 56.5 & 38.4 & 59.6 [51.4--67.8] & 93.2 \\
+LLM masker & 98.2 & 97.2 & 58.5 & 6.2 & 35.6 [28.1--42.5] & 82.9 \\
+Stanza NER & 97.9 & 96.0 & 57.6 & 28.1 & \tbd{} & \tbd{} \\
+NER-UK 13-class & 99.4 & 98.8 & 62.1 & 6.2 & \tbd{} & \tbd{} \\
+NER-UK 13 + LLM & 99.7 & 99.4 & 80.5 & 0.0 & \tbd{} & \tbd{} \\
+\midrule
+all masked & 100 & 100 & 100 & 0.0 & 13.7 [8.2--19.2] & 70.5 \\
+DI only & 100 & 100 & 0.0 & 91.1 & 85.6 [80.1--91.1] & 98.6 \\
+registry policy & 100 & 100 & 3.8 & 89.0 & 83.6 [77.4--89.0] & 97.9 \\
+\midrule
+no document & -- & -- & -- & -- & 0.0 & 23.3 \\
+unmasked text & 0 & 0 & 0 & 100 & 99.3 & 100 \\
+\bottomrule
+\end{tabular}
+\caption{Recall against re-identification on 146 synthetic documents. Persons: people with every mention masked. Brackets: 95\% bootstrap intervals over documents.}
+\label{tab:rq1}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{headline_n100}
+\caption{Name recall against re-identification at $N = 100$, one point per system or condition.}
+\label{fig:headline}
+\end{figure}
+
+Recall does not tell how well people are protected (\cref{tab:rq1,fig:headline}). The rule-based masker hides 98.1\% of the name mentions and every mention of 97.0\% of the people, and the attacker still ranks the target first in 61.6\% of the documents. The rule-based and the LLM masker cannot be told apart by name recall (98.1\% and 98.2\%), but the attacker succeeds in 61.6\% and 35.6\% of the documents, with intervals that do not overlap. The registry policy hides every name and only 3.8\% of the quasi-identifiers; 89.0\% of its documents match exactly one person in the population, and the attacker finds 83.6\%.
+
+Entity-level recall is stricter than mention-level recall, but both count names. Neither sees the quasi-identifiers, which decide the outcome once the names are gone.
+
+% New systems (stanza, ner13, ner13+llm) after the attack round.
+
+\subsection{Real data}
+% Mention vs entity recall of every system on the 240 test decisions (task evaluate.py and our
+% recall, by case), real mentions per person (3.3 vs 2.0 in the synthetic data).
+\tbd{Mention vs entity recall on the 240 test decisions}

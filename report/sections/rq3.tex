@@ -1,0 +1,19 @@
+\section{RQ3: which leaks are specific to Ukrainian?}
+\label{sec:rq3}
+
+\subsection{Setup}
+% Conditions: gold_nominative_only, gold_keep_diminutive; surrogates (naive, case- and
+% gender-aware) on gold_full and every system; gold_full_neutral as an upper bound on what
+% grammar leaks. Metrics: top-1, gender inference. Expected result. Real-data part.
+\tbd{Conditions, metric, expected result, real-data part}
+
+\subsection{Results on synthetic data}
+% Known so far: with everything masked the attacker names the right gender in 91.8% of the
+% documents (commonest value 52.1%); news 100%, forum 93.9%, court 80.9%; all 29 court decisions
+% about women contain "позивачка".
+\tbd{Morphology conditions, surrogates, gender-neutral rewrite}
+
+\subsection{Real data}
+% Gender still shown by grammar next to masked persons in the registry decisions (totals only);
+% surrogates on the test decisions, 30 checked by hand for agreement errors.
+\tbd{Registry gender counts, surrogate agreement check}

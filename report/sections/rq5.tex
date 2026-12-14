@@ -1,0 +1,19 @@
+\section{RQ5: which details identify people once all names are masked?}
+\label{sec:rq5}
+
+\subsection{Setup}
+% QI ablation: names and all quasi-identifiers masked except one type (occupation, event,
+% settlement, oblast, birth year, family status, children). Metrics: k, top-1. Expected result.
+% Real-data part.
+\tbd{Conditions, metric, expected result, real-data part}
+
+\subsection{Results on synthetic data}
+% Known so far: registry policy 89.0% and DI only 91.1% of documents with k = 1; top-1 83.6% and
+% 85.6%. k against top-1 at N = 100 where the target's name is fully masked:
+% k = 1: 87.4%, 2-5: 63.2%, 6-50: 34.4%, 51+: 22.3% (figure k_buckets).
+\tbd{QI ablation, k against the attack}
+
+\subsection{Real data}
+% Which quasi-identifiers stay visible next to ОСОБА_n in the 44k registry decisions, % per type;
+% share of real persons left exposed from each masker's miss rate.
+\tbd{Registry counts per QI type, exposure estimate}

@@ -1,0 +1,61 @@
+% Compile with pdfLaTeX (Overleaf default). Figures are read from figures/ (the Overleaf copy)
+% or, in the repository, straight from data/full/results/figures/.
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T2A,T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[ukrainian,english]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{microtype}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{multirow}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage[round,authoryear]{natbib}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+\usepackage{cleveref}
+
+\graphicspath{{figures/}{../data/full/results/figures/}}
+
+% Ukrainian words in the running text: \uk{позивачка}
+\newcommand{\uk}[1]{\foreignlanguage{ukrainian}{#1}}
+% Code-like names of systems and conditions: \cond{gold_full}
+\newcommand{\cond}[1]{\texttt{\detokenize{#1}}}
+% Values still to be filled in
+\newcommand{\tbd}[1]{\textcolor{red}{[#1]}}
+
+\title{Evaluating Privacy Leakage in Ukrainian Text Pseudonymization}
+\author{\tbd{Authors}}
+\date{\tbd{Date}}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\input{sections/abstract}
+\end{abstract}
+
+\input{sections/introduction}
+\input{sections/related_work}
+\input{sections/data}
+\input{sections/maskers}
+\input{sections/evaluation}
+\input{sections/rq1}
+\input{sections/rq2}
+\input{sections/rq3}
+\input{sections/rq4}
+\input{sections/rq5}
+\input{sections/discussion}
+\input{sections/limitations}
+\input{sections/conclusion}
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\appendix
+\input{sections/appendix}
+
+\end{document}

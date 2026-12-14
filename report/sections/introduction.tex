@@ -1,0 +1,20 @@
+\section{Introduction}
+\label{sec:intro}
+
+Public bodies publish documents that name private people: court decisions, news, registers. Before publication the personal data is replaced with codes, as the Unified State Register of Court Decisions does with \uk{ОСОБА\_1}, \uk{АДРЕСА\_1} and \uk{НОМЕР\_1}. Maskers are usually judged by mention-level recall, the share of annotated mentions they hide. This work asks whether that number says how well the people in a document are protected.
+
+Masking can fail in two ways. A name that appears four times and is masked three times gives 75\% recall per mention and no protection for the person. And with every name masked, a person can still be worked out from quasi-identifiers: a village, an occupation, a birth year, an award, the date of a lawsuit. Ukrainian adds its own leaks: seven cases spread a name over many surface forms, patronymics and diminutives are separate name parts, and gender is marked in verbs and role nouns (\uk{позивачка}, \uk{пояснила}).
+
+We measure leakage on synthetic Ukrainian documents written about a fictional population, so that every document has a known target and known look-alikes, and attack the masked texts with a large language model.
+
+% Contributions as a short list: corpus and population; person-level metrics and k;
+% LLM re-identification with balanced candidate lists; findings RQ1-RQ5; real-data counts.
+
+\paragraph{Research questions.}
+\begin{description}
+  \item[RQ1] Does mention-level scoring hide person-level failure?
+  \item[RQ2] How fast does the risk grow as masking becomes less complete?
+  \item[RQ3] Which leaks are specific to Ukrainian: inflected names, diminutives, grammatical gender, surrogate names?
+  \item[RQ4] How do masking systems compare in privacy, and at what cost in utility?
+  \item[RQ5] Which details identify people once all names are masked?
+\end{description}
