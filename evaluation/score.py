@@ -38,6 +38,7 @@ st = cd.st
 BOOTSTRAP = 2000
 SEED = 5
 BUCKETS = ((1, 1), (2, 5), (6, 50), (51, None))
+FAILED = ("llm_failed", "neutral_failed")  # rows the masker could not produce; left out
 EXPOSED_BY = {"birth_decade": "birth_year", "oblast": "oblast", "occupation": "occupation"}
 
 
@@ -116,9 +117,15 @@ def load_attacks(attack_dir, model=None):
 def load(data_dir, attack_dir=None, model=None):
     d = Path(data_dir)
     gold = {g["doc_id"]: g for g in st.read_jsonl(d / "gold_docs.jsonl")}
-    masked = [r for r in st.read_jsonl(d / "masked_docs.jsonl") if not r.get("llm_failed")]
+    masked, failed = [], set()
+    for r in st.read_jsonl(d / "masked_docs.jsonl"):
+        if any(r.get(f) for f in FAILED):
+            failed.add((r["doc_id"], r["system_or_condition"]))
+        else:
+            masked.append(r)
     population = st.load_population(d / "population.csv")
-    attacks = {task: [r for r in rows if r["doc_id"] in gold]
+    attacks = {task: [r for r in rows if r["doc_id"] in gold
+                      and (r["doc_id"], r["system_or_condition"]) not in failed]
                for task, rows in load_attacks(attack_dir or d / "attacks", model).items()}
     if any(r["system_or_condition"] == UNMASKED for rows in attacks.values() for r in rows):
         masked += [{"doc_id": i, "system_or_condition": UNMASKED, "masked_spans": []} for i in gold]

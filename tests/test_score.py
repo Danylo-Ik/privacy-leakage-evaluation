@@ -119,14 +119,25 @@ def test_k_matches_uniqueness(empty):
         assert r["k"] == want[r["doc_id"], r["system_or_condition"]]
 
 
-def test_failed_llm_rows_are_left_out(tmp_path, monkeypatch, empty):
+def test_failed_rows_are_left_out(tmp_path, monkeypatch, empty):
     rows = [dict(r) for r in empty["masked"]]
     bad = next(r for r in rows if r["system_or_condition"] == "llm")
     bad["llm_failed"] = True
+    rewrite = dict(next(r for r in rows if r["system_or_condition"] == "gold_full"),
+                   system_or_condition="gold_full_neutral", neutral_failed=True)
+    rows.append(rewrite)
     real = sc.st.read_jsonl
     monkeypatch.setattr(sc.st, "read_jsonl",
                         lambda p: rows if Path(p).name == "masked_docs.jsonl" else real(p))
-    assert len(sc.load(SAMPLE, tmp_path)["masked"]) == len(rows) - 1
+    attack = {"design": None, "n": None, "model": "m", "prompt_version": sc.pr.prompt_version("attr")}
+    keep = dict(attack, doc_id=bad["doc_id"], system_or_condition="gold_full")
+    with open(tmp_path / "attr.jsonl", "w", encoding="utf-8") as f:
+        for r in (keep, dict(attack, doc_id=bad["doc_id"], system_or_condition="llm"),
+                  dict(attack, doc_id=rewrite["doc_id"], system_or_condition="gold_full_neutral")):
+            f.write(json.dumps(r) + "\n")
+    data = sc.load(SAMPLE, tmp_path)
+    assert len(data["masked"]) == len(rows) - 2
+    assert data["attacks"]["attr"] == [keep]
 
 
 # ---------- attacks ----------

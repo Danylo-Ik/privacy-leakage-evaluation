@@ -32,7 +32,10 @@ NAMES = {"no_document": "no document", "gold_full": "all masked", "gold_di_only"
          "gold_keep_patronymic": "patronymic left", "gold_drop_p05": "5% left open",
          "gold_drop_p10": "10% left open", "gold_drop_p20": "20% left open",
          "gold_drop_p40": "40% left open", "rule": "rule-based", "spacy": "spaCy NER",
-         "llm": "LLM masker", "unmasked": "unmasked text"}
+         "llm": "LLM masker", "unmasked": "unmasked text", "stanza": "Stanza NER",
+         "ner13": "NER-UK 13-class", "ner13+llm": "NER-UK 13 + LLM",
+         "gold_nominative_only": "only nominative masked",
+         "gold_keep_diminutive": "diminutives left", "gold_full_neutral": "all masked, gender-neutral"}
 DROPS = {"gold_full": 0, "gold_drop_p05": 5, "gold_drop_p10": 10, "gold_drop_p20": 20,
          "gold_drop_p40": 40}
 
