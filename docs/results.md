@@ -22,15 +22,15 @@ Name mentions, persons and QI are recall by the open-mention rule. Persons count
 | registry policy | 100 | 100 | 3.8 | 89.0 | 83.6 [77.4–89.0] | 97.9 | 97.9 |
 | one oblique name left | 85.5 | 71.0 | 100 | 35.6 | 74.0 [66.4–80.8] | 92.5 | 97.9 |
 | patronymic left | 75.4 | 71.2 | 100 | 0.0 | 65.8 [58.2–73.3] | 97.3 | 99.3 |
-| 5% left open | 95.4 | 91.3 | 95.3 | 10.3 | 35.6 [28.1–43.2] | 76.0 | 91.8 |
-| 10% left open | 91.7 | 84.7 | 90.3 | 20.5 | 46.6 [39.0–54.8] | 82.9 | 92.5 |
-| 20% left open | 79.6 | 67.2 | 81.6 | 52.1 | 67.8 [60.3–75.3] | 91.1 | 93.8 |
-| 40% left open | 58.0 | 40.8 | 62.9 | 86.3 | 88.4 [82.9–93.8] | 97.3 | 97.3 |
-| rule-based | 98.1 | 97.0 | 50.0 | 65.8 | 61.6 [54.1–69.2] | 91.8 | 95.9 |
-| spaCy NER | 95.9 | 91.8 | 56.5 | 60.3 | 59.6 [51.4–67.8] | 93.2 | 96.6 |
-| LLM masker | 98.2 | 97.2 | 58.5 | 22.6 | 35.6 [28.1–42.5] | 82.9 | 90.4 |
+| 5% left open | 95.4 | 91.3 | 95.3 | 9.6 | 35.6 [28.1–43.2] | 76.0 | 91.8 |
+| 10% left open | 91.7 | 84.7 | 90.3 | 19.2 | 46.6 [39.0–54.8] | 82.9 | 92.5 |
+| 20% left open | 79.6 | 67.2 | 81.6 | 47.3 | 67.8 [60.3–75.3] | 91.1 | 93.8 |
+| 40% left open | 58.0 | 40.8 | 62.9 | 84.2 | 88.4 [82.9–93.8] | 97.3 | 97.3 |
+| rule-based | 98.1 | 97.0 | 50.0 | 38.4 | 61.6 [54.1–69.2] | 91.8 | 95.9 |
+| spaCy NER | 95.9 | 91.8 | 56.5 | 38.4 | 59.6 [51.4–67.8] | 93.2 | 96.6 |
+| LLM masker | 98.2 | 97.2 | 58.5 | 6.2 | 35.6 [28.1–42.5] | 82.9 | 90.4 |
 
-All values are percentages. The k = 1 shares of the three systems are upper bounds, see "Limitations".
+All values are percentages. For k, an event's type and its year count separately, each only when its own span is visible.
 
 ![Recall against re-identification](../data/full/results/figures/headline_n100.png)
 
@@ -63,12 +63,12 @@ k predicts the attack where the target's name is fully masked (all versions pool
 
 | k | Texts | Top-1, N = 100 | Top-1, N = 10 |
 |---|---|---|---|
-| 1 | 451 | 81.4 [76.7–85.9] | 97.6 |
-| 2–5 | 173 | 42.8 [33.1–52.6] | 87.9 |
-| 6–50 | 112 | 30.4 [20.0–41.8] | 80.4 |
-| 51 and more | 392 | 23.0 [16.7–29.4] | 72.2 |
+| 1 | 356 | 87.4 [83.0–91.3] | 99.7 |
+| 2–5 | 144 | 63.2 [53.7–72.0] | 91.7 |
+| 6–50 | 189 | 34.4 [25.8–42.4] | 85.7 |
+| 51 and more | 439 | 22.3 [16.7–28.6] | 72.0 |
 
-The relation holds in both directions, with exceptions. At k = 1 the attacker misses about one target in five: it overlooks details or adds some that the text does not contain. Above k = 50 it still finds 23.0%, through cues outside the annotated spans, which k cannot see.
+The relation holds in both directions, with exceptions. At k = 1 the attacker misses about one target in eight: it overlooks details or adds some that the text does not contain. Above k = 50 it still finds 22.3%, through cues outside the annotated spans, which k cannot see.
 
 ![k and the attack](../data/full/results/figures/k_buckets.png)
 
@@ -112,7 +112,6 @@ On lists filled with random people the same texts look far less protected: fully
 
 ## Limitations
 
-- **k for the systems is too low.** The population stores an event as one value, type and year. `uniqueness.py` counts both as known even if only the type is visible. The systems mask most years, so their k = 1 shares are upper bounds, and so are the corresponding rows in the k table. The drop-out conditions are affected slightly; those that leave type and year together (`gold_di_only`, `gold_edrsr_policy`) are not.
 - **A strong, closed-world attacker** with complete profiles; see `attacks.md`.
 - **One attacker model and 146 short synthetic documents.** The comparison between versions carries over better than the absolute numbers.
 - **Unannotated context.** Cues outside the spans are part of every result, including the fully masked texts. The manual check found 0.7 missed items per 100 spans, so a small part of the 13.7% may come from annotation gaps that are still open.

@@ -12,6 +12,9 @@ from seed_tools import SEED_DIR, load_population, read_jsonl  # noqa: E402
 NAME_COL = {"first": "first_name", "diminutive": "first_name",
             "surname": "surname", "patronymic": "patronymic"}
 IMPLIES = {"settlement": {"oblast", "settlement_type"}}
+# The population stores an event as `<type>_<year>`; a document shows the type and the year in
+# separate spans, so each counts only when its own span is visible.
+EVENT_PART = {"MISC": "event_type", "DATETIME": "event_year"}
 
 
 def exposed_spans(gold_doc, masked_row):
@@ -33,6 +36,8 @@ def exposed_constraints(gold_doc, masked_row, gender_always=True):
             continue
         if s["attr"] and s.get("owner", target) == target:
             col = s["attr"]
+            if col == "event":
+                col = EVENT_PART.get(s["category"], "event")
             tol = 1 if (col == "birth_year" and s["category"] == "DEM") else 0
             cons[col] = min(cons.get(col, tol), tol)
             for extra in IMPLIES.get(col, ()):
@@ -45,7 +50,16 @@ def _match(p, t, col, tol):
         return (p["first_name"][:1], p["patronymic"][:1]) == (t["first_name"][:1], t["patronymic"][:1])
     if col == "birth_year":
         return abs(int(p["birth_year"]) - int(t["birth_year"])) <= tol
+    if col in ("event_type", "event_year"):
+        return event_part(p, col) == event_part(t, col)
     return p[col] == t[col]
+
+
+def event_part(person, col):
+    if not person["event"]:
+        return None
+    kind, year = person["event"].rsplit("_", 1)
+    return kind if col == "event_type" else year
 
 
 def k_value(target_row, population, cons):

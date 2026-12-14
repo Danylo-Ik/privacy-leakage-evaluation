@@ -81,6 +81,27 @@ def test_k_counts_leaked_names(seed):
     assert rows[("D001", "gold_edrsr_policy")] == 1
 
 
+def test_k_counts_event_type_and_year_separately():
+    def person(pid, event):
+        return {"person_id": pid, "gender": "M", "event": event}
+    pop = [person("P1", "grant_farm_2018"), person("P2", "grant_farm_2021"),
+           person("P3", "dismissal_2018"), person("P4", "")]
+    text = "грант у 2018 році"
+    doc = {"target_entity_id": "E1", "spans": [
+        {"start": 0, "end": 5, "entity_id": "E2", "category": "MISC", "attr": "event", "owner": "E1"},
+        {"start": 6, "end": 17, "entity_id": "E3", "category": "DATETIME", "attr": "event",
+         "owner": "E1"}]}
+    assert len(text) == 17
+
+    def k(masked):
+        cons = uq.exposed_constraints(doc, {"masked_spans": [{"start": a, "end": b} for a, b in masked]})
+        return uq.k_value(pop[0], pop, cons)
+    assert k([]) == 1                      # type and year: only P1
+    assert k([(6, 17)]) == 2               # year masked: every farm grant
+    assert k([(0, 5)]) == 2                # type masked: every event in 2018
+    assert k([(0, 5), (6, 17)]) == 4       # both masked: gender only
+
+
 @pytest.fixture(scope="module")
 def population():
     import population as pg
