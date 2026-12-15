@@ -63,7 +63,7 @@ def start_vllm(model):
 
 @app.function(gpu="H100", timeout=24 * 60 * 60,
               volumes={"/hf": hf_cache, str(VOL): results})
-def attack(data_dir="data/full", tasks=TASKS, conditions="", limit=0, workers=16,
+def attack(data_dir="data/full", tasks=TASKS, conditions="", limit=0, workers=48,
            model=DEFAULT_MODEL):
     repo = Path("/repo")
     out = VOL / Path(data_dir).name
@@ -85,7 +85,7 @@ def attack(data_dir="data/full", tasks=TASKS, conditions="", limit=0, workers=16
     ok = True
     try:
         for task in tasks:
-            cmd = [sys.executable, "evaluation/run_attacks.py", data_dir, "--task", task,
+            cmd = [sys.executable, "-u", "evaluation/run_attacks.py", data_dir, "--task", task,
                    "--out", str(out / "attacks"), "--workers", str(workers)]
             if conditions:
                 cmd += ["--conditions", conditions]
@@ -101,7 +101,7 @@ def attack(data_dir="data/full", tasks=TASKS, conditions="", limit=0, workers=16
 
 
 @app.local_entrypoint()
-def main(tasks: str = ",".join(TASKS), conditions: str = "", limit: int = 0, workers: int = 16,
+def main(tasks: str = ",".join(TASKS), conditions: str = "", limit: int = 0, workers: int = 48,
          model: str = DEFAULT_MODEL, data_dir: str = "data/full"):
     ok = attack.remote(data_dir, tuple(tasks.split(",")), conditions, limit, workers, model)
     print("complete" if ok else "some jobs are missing or failed; run again to continue")

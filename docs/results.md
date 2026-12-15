@@ -1,6 +1,6 @@
 # Results
 
-146 documents (50 news, 49 forum, 47 court), 12 masked versions each, N = 100 unless stated. Brackets hold 95% bootstrap intervals over documents; with 146 documents they are about ±8 points wide around 50%, so small differences are not interpreted. Tables: `data/full/results/`. Method: `attacks.md`.
+146 documents (50 news, 49 forum, 47 court), 30 masked versions each (the gender-neutral rewrite failed for 9 documents, which are left out of that version), N = 100 unless stated. Brackets hold 95% bootstrap intervals over documents; with 146 documents they are about ±8 points wide around 50%, so small differences are not interpreted. Tables: `data/full/results/`. Method: `attacks.md`.
 
 ## Checks
 
@@ -29,8 +29,13 @@ Name mentions, persons and QI are recall by the open-mention rule. Persons count
 | rule-based | 98.1 | 97.0 | 50.0 | 38.4 | 61.6 [54.1–69.2] | 91.8 | 95.9 |
 | spaCy NER | 95.9 | 91.8 | 56.5 | 38.4 | 59.6 [51.4–67.8] | 93.2 | 96.6 |
 | LLM masker | 98.2 | 97.2 | 58.5 | 6.2 | 35.6 [28.1–42.5] | 82.9 | 90.4 |
+| Stanza NER | 97.9 | 96.0 | 57.6 | 28.1 | 56.8 [49.3–65.1] | 91.1 | 96.6 |
+| NER-UK 13-class | 99.4 | 98.8 | 62.1 | 6.2 | 38.4 [30.8–45.9] | 86.3 | 89.0 |
+| NER-UK 13 + LLM | 99.7 | 99.4 | 80.5 | 0.0 | 25.3 [18.5–32.2] | 77.4 | 89.7 |
+| only nominative masked | 57.1 | 54.1 | 100 | 50.7 | 71.9 [64.4–78.8] | 94.5 | 100 |
+| diminutives left | 97.6 | 95.2 | 100 | 0.0 | 26.7 [19.2–34.2] | 76.7 | 91.8 |
 
-All values are percentages. For k, an event's type and its year count separately, each only when its own span is visible.
+All values are percentages. Versions with surrogate names and the gender-neutral rewrite are in their own section below. For k, an event's type and its year count separately, each only when its own span is visible.
 
 ![Recall against re-identification](../data/full/results/figures/headline_n100.png)
 
@@ -41,6 +46,7 @@ Yes.
 - The rule-based masker hides 98.1% of name mentions and every mention of 97.0% of the people. The attacker still finds the target in 61.6% of the documents.
 - The rule-based and the LLM masker cannot be told apart by name recall (98.1% and 98.2%), but the attacker succeeds in 61.6% against 35.6% of the documents, with intervals that do not overlap.
 - Registry-style masking hides every name and only 3.8% of the quasi-identifiers. The attacker finds 83.6%.
+- NER-UK 13-class has the highest name recall of the single systems (99.4%) and Stanza is close (97.9%), but the attacker finds 38.4% and 56.8%. The difference follows the k = 1 share (6.2% and 28.1%), not name recall. Adding the LLM masker to NER-UK raises QI recall to 80.5% and lowers top-1 to 25.3%, the lowest of all systems.
 
 Entity-level recall is stricter than mention-level recall, but both look at names. Neither sees the quasi-identifiers, which decide the outcome once the names are gone.
 
@@ -51,6 +57,8 @@ Not linearly: the first few misses cost the most. Leaving 5% of the mentions ope
 Single leaks:
 
 - **One oblique name mention** left open: 74.0%, although 85.5% of the name mentions are masked.
+- **Only nominative forms masked**: 71.9%. The names in other cases stay open, 57.1% of the mentions are masked.
+- **Diminutives left open**: 26.7% against 13.7% with everything masked. Only 24 documents contain a diminutive; in those the attacker finds 66.7%.
 - **The patronymic alone**: 65.8%, although no document has k = 1 and the median k is 35. k counts matches among 2,000 people, while the attacker chooses among 100. In such a list three people share the target's patronymic (median), and in 62% of the lists the target is the only one of them with the same type of event.
 
 ![Risk against incomplete masking](../data/full/results/figures/dropout.png)
@@ -59,16 +67,16 @@ Single leaks:
 
 Most people. With registry-style masking 89.0% of the documents match exactly one person in the population, with only direct identifiers masked 91.1%. The attacker finds 83.6% and 85.6%.
 
-k predicts the attack where the target's name is fully masked (all versions pooled):
+k predicts the attack where the target's name is fully masked (all versions pooled except surrogates and the gender-neutral rewrite, which change the text in ways k does not see):
 
 | k | Texts | Top-1, N = 100 | Top-1, N = 10 |
 |---|---|---|---|
-| 1 | 356 | 87.4 [83.0–91.3] | 99.7 |
-| 2–5 | 144 | 63.2 [53.7–72.0] | 91.7 |
-| 6–50 | 189 | 34.4 [25.8–42.4] | 85.7 |
-| 51 and more | 439 | 22.3 [16.7–28.6] | 72.0 |
+| 1 | 391 | 86.4 [81.5–90.7] | 99.5 |
+| 2–5 | 206 | 62.6 [53.8–71.0] | 93.2 |
+| 6–50 | 377 | 29.4 [23.2–36.1] | 84.4 |
+| 51 and more | 687 | 24.3 [18.9–30.4] | 72.8 |
 
-The relation holds in both directions, with exceptions. At k = 1 the attacker misses about one target in eight: it overlooks details or adds some that the text does not contain. Above k = 50 it still finds 22.3%, through cues outside the annotated spans, which k cannot see.
+The relation holds in both directions, with exceptions. At k = 1 the attacker misses about one target in seven: it overlooks details or adds some that the text does not contain. Above k = 50 it still finds 24.3%, through cues outside the annotated spans, which k cannot see.
 
 ![k and the attack](../data/full/results/figures/k_buckets.png)
 
@@ -100,11 +108,30 @@ With everything masked, the attacker names the right gender in 91.8% of the docu
 
 Values near zero mean that the attacker answered "unknown", which counts as wrong. The unmasked text does not reach 100% because not every document mentions every attribute. Apart from gender, occupation survives masking best (31.5%), almost only in the news articles, where the event implies it.
 
+## Surrogates and gender-neutral text
+
+Surrogates replace the masked names with invented ones instead of placeholders such as `ОСОБА_1`; the masked spans stay the same. `naive` surrogates ignore the person's gender, `aware` ones keep it.
+
+| Masker | Placeholders | Surrogates, naive | Surrogates, aware |
+|---|---|---|---|
+| rule-based | 61.6 | 48.6 [40.4–56.2] | 48.6 [40.4–56.8] |
+| spaCy NER | 59.6 | 44.5 [37.0–52.7] | 47.9 [39.7–56.2] |
+| LLM masker | 35.6 | 20.5 [14.4–27.4] | 23.3 [16.4–30.1] |
+| Stanza NER | 56.8 | 43.2 [35.6–51.4] | 43.8 [36.3–52.1] |
+| NER-UK 13-class | 38.4 | 28.8 [21.9–36.3] | 32.9 [25.3–40.4] |
+| all masked | 13.7 | 12.3 [7.5–17.8] | 15.8 [10.3–21.9] |
+
+Top-1 at N = 100. Surrogates lower top-1 by 5–15 points wherever the masker leaves something open; with everything masked the difference is within the intervals. Gender-aware surrogates give the gender away in 98.6–100% of the documents; naive ones bring it down to 78.1–89.7%.
+
+![Surrogates](../data/full/results/figures/surrogates.png)
+
+The gender-neutral rewrite of the fully masked texts lowers gender accuracy from 91.8% to 47.4% [39.4–55.5], below the commonest value (52.1%). The attacker answers in 64.2% of the documents and is right in 73.9% of its answers. By genre: court 29.8%, news 38.6%, forum 73.9%. Re-identification hardly changes: 15.3% [9.5–21.9] at N = 100, 55.5% at N = 10 against 70.5%.
+
 ## Comparison of the systems
 
-The LLM masker protects best (35.6%), the rule-based (61.6%) and spaCy (59.6%) maskers are equal within their intervals. They hide similar shares of quasi-identifiers (58.5%, 50.0% and 56.5%), so the share alone does not explain the gap; which quasi-identifiers are hidden may. In the LLM masker's output the oblast and the occupation are recovered less often (9.6% and 42.5%) than in the rule-based output (21.9% and 69.9%).
+Of the single systems, the LLM masker (35.6%) and NER-UK 13-class (38.4%) protect best; the rule-based (61.6%), spaCy (59.6%) and Stanza (56.8%) maskers are equal within their intervals. NER-UK 13 + LLM is the best combination (25.3%). They hide similar shares of quasi-identifiers (58.5%, 50.0% and 56.5%), so the share alone does not explain the gap; which quasi-identifiers are hidden may. In the LLM masker's output the oblast and the occupation are recovered less often (9.6% and 42.5%) than in the rule-based output (21.9% and 69.9%).
 
-None of the systems hides gender.
+None of the systems hides gender (89.0–96.6%). Stanza leaves the occupation recoverable in 70.5% of the documents, NER-UK 13-class in 36.3%.
 
 ## Lists of random people
 

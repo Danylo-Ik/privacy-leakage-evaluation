@@ -18,9 +18,9 @@ Version & Mentions & Persons & QI & $k{=}1$ (\%) & $N{=}100$ & $N{=}10$ \\
 rule-based & 98.1 & 97.0 & 50.0 & 38.4 & 61.6 [54.1--69.2] & 91.8 \\
 spaCy NER & 95.9 & 91.8 & 56.5 & 38.4 & 59.6 [51.4--67.8] & 93.2 \\
 LLM masker & 98.2 & 97.2 & 58.5 & 6.2 & 35.6 [28.1--42.5] & 82.9 \\
-Stanza NER & 97.9 & 96.0 & 57.6 & 28.1 & \tbd{} & \tbd{} \\
-NER-UK 13-class & 99.4 & 98.8 & 62.1 & 6.2 & \tbd{} & \tbd{} \\
-NER-UK 13 + LLM & 99.7 & 99.4 & 80.5 & 0.0 & \tbd{} & \tbd{} \\
+Stanza NER & 97.9 & 96.0 & 57.6 & 28.1 & 56.8 [49.3--65.1] & 91.1 \\
+NER-UK 13-class & 99.4 & 98.8 & 62.1 & 6.2 & 38.4 [30.8--45.9] & 86.3 \\
+NER-UK 13 + LLM & 99.7 & 99.4 & 80.5 & 0.0 & 25.3 [18.5--32.2] & 77.4 \\
 \midrule
 all masked & 100 & 100 & 100 & 0.0 & 13.7 [8.2--19.2] & 70.5 \\
 DI only & 100 & 100 & 0.0 & 91.1 & 85.6 [80.1--91.1] & 98.6 \\
@@ -45,7 +45,7 @@ Recall does not tell how well people are protected (\cref{tab:rq1,fig:headline})
 
 Entity-level recall is stricter than mention-level recall, but both count names. Neither sees the quasi-identifiers, which decide the outcome once the names are gone.
 
-% New systems (stanza, ner13, ner13+llm) after the attack round.
+The same holds among the NER systems. NER-UK 13-class has the highest name recall of the single systems (99.4\%) and Stanza is close (97.9\%), but the attacker finds 38.4\% and 56.8\%. The gap follows the share of documents with $k = 1$ (6.2\% and 28.1\%), that is, the quasi-identifiers each system happens to mask. Adding the LLM masker to NER-UK raises QI recall to 80.5\%, leaves no document with $k = 1$ and lowers top-1 to 25.3\%, the lowest of all systems; it is still almost twice the 13.7\% of full gold masking.
 
 \subsection{Real data}
 % Mention vs entity recall of every system on the 240 test decisions (task evaluate.py and our
