@@ -199,6 +199,16 @@ def test_buckets_use_fully_masked_names_only(attacked):
     assert find(table, n=10, k="51+")["docs"] == 30
 
 
+def test_buckets_leave_out_rewritten_text(attacked):
+    by_doc = sc.make_by_doc(attacked)
+    before = sum(r["rows"] for r in sc.bucket_table(by_doc) if r["n"] == 10)
+    for r in by_doc:
+        if r["system_or_condition"] == "gold_full":
+            r["system_or_condition"] = "gold_full_sur_naive"
+    after = sum(r["rows"] for r in sc.bucket_table(by_doc) if r["n"] == 10)
+    assert 0 < after < before
+
+
 def test_rank_columns_tell_a_miss_from_a_missing_run(attacked):
     rows = by_condition(attacked)
     assert {r["rank_balanced_10"] for r in rows["gold_full"]} == {0, 1}

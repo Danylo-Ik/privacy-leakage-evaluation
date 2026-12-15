@@ -8,6 +8,7 @@ Reads the CSV files written by score.py and writes PNG and PDF figures plus main
 - reid                          top-1 per condition with the no-document baseline
 - dropout                       top-1 and k = 1 against the share of mentions left open
 - k_buckets                     top-1 by k where the target's name is fully masked
+- surrogates                    top-1 and gender with placeholders against surrogate names
 - gender                        gender accuracy per condition, and per genre when all is masked
 - lists                         what the two list designs give away without the document
 
@@ -26,7 +27,10 @@ import matplotlib.pyplot as plt  # noqa: E402
 BLUE, ORANGE = "#2a78d6", "#eb6834"
 INK, QUIET, MUTED, GRID, SURFACE = "#0b0b0b", "#52514e", "#8f8d86", "#e4e3dd", "#ffffff"
 LEADER = "#bdbcb5"
-SYSTEMS = ("rule", "spacy", "llm")
+SYSTEMS = ("rule", "spacy", "llm", "stanza", "ner13", "ner13+llm")
+SURROGATE_BASES = ("gold_full", "rule", "spacy", "llm", "stanza", "ner13")
+SURROGATES = ("naive", "aware")
+REWRITTEN = tuple(f"_sur_{kind}" for kind in SURROGATES) + ("_neutral",)
 NAMES = {"no_document": "no document", "gold_full": "all masked", "gold_di_only": "DI only",
          "gold_edrsr_policy": "registry policy", "gold_miss_one_oblique": "one oblique name left",
          "gold_keep_patronymic": "patronymic left", "gold_drop_p05": "5% left open",
@@ -36,6 +40,8 @@ NAMES = {"no_document": "no document", "gold_full": "all masked", "gold_di_only"
          "ner13": "NER-UK 13-class", "ner13+llm": "NER-UK 13 + LLM",
          "gold_nominative_only": "only nominative masked",
          "gold_keep_diminutive": "diminutives left", "gold_full_neutral": "all masked, gender-neutral"}
+NAMES.update({f"{base}_sur_{kind}": f"{NAMES[base]}, surrogates ({kind})"
+              for base in SURROGATE_BASES for kind in SURROGATES})
 DROPS = {"gold_full": 0, "gold_drop_p05": 5, "gold_drop_p10": 10, "gold_drop_p20": 20,
          "gold_drop_p40": 40}
 
@@ -79,6 +85,11 @@ def name(condition):
 
 def pct(value):
     return 100 * value
+
+
+def rewritten(condition):
+    """Surrogate names or gender-neutral text: shown in their own figures, not with plain masking."""
+    return condition.endswith(REWRITTEN)
 
 
 def color(condition):
@@ -149,7 +160,7 @@ def kind_legend(ax, **kw):
 
 def headline(data, n):
     rows, summary = reid(data, "balanced", n), {r["condition"]: r for r in data["summary"]}
-    conds = [c for c in rows if c in summary and c != "unmasked"]
+    conds = [c for c in rows if c in summary and c != "unmasked" and not rewritten(c)]
     if not conds:
         return None
     fig, axes = plt.subplots(1, 2, figsize=(10, 4.9), sharey=True)
@@ -187,7 +198,7 @@ def reid_figure(data):
     sizes = [n for n in (100, 10) if reid(data, "balanced", n)]
     if not sizes:
         return None
-    first = reid(data, "balanced", sizes[0])
+    first = {c: r for c, r in reid(data, "balanced", sizes[0]).items() if not rewritten(c)}
     order = sorted(first, key=lambda c: (c != "no_document", first[c]["top1"]))
     fig, axes = plt.subplots(1, len(sizes), figsize=(5.2 * len(sizes), 0.34 * len(order) + 1.5),
                              sharey=True, squeeze=False)
@@ -263,7 +274,7 @@ def k_buckets(data):
 def gender(data):
     if not data["gender"]:
         return None
-    order = sorted(data["gender"], key=lambda r: r["all"])
+    order = sorted((r for r in data["gender"] if "_sur_" not in r["condition"]), key=lambda r: r["all"])
     full = next((r for r in data["gender"] if r["condition"] == "gold_full"), None)
     majority = next((r["majority"] for r in data["attributes"] if r["attribute"] == "gender"), None)
     fig, axes = plt.subplots(1, 2, figsize=(10, max(2.6, 0.32 * len(order) + 1.3)), width_ratios=(1.4, 1))
@@ -280,6 +291,39 @@ def gender(data):
             ax.axvline(pct(majority), color=MUTED, lw=1.2, zorder=1)
             ax.text(pct(majority) - 1.5, -0.5, "commonest\nvalue", fontsize=7.5, color=QUIET, va="bottom",
                     ha="right")
+    fig.tight_layout()
+    return fig
+
+
+def surrogates(data):
+    """Per masker: placeholders, naive and gender-aware surrogates; top-1 and gender accuracy."""
+    rows = reid(data, "balanced", 100)
+    genders = {r["condition"]: r for r in data["gender"]}
+    bases = [b for b in SURROGATE_BASES if b in rows and any(f"{b}_sur_{k}" in rows for k in SURROGATES)]
+    if not bases:
+        return None
+    kinds = (("", "placeholders", QUIET), ("_sur_naive", "surrogates, naive", BLUE),
+             ("_sur_aware", "surrogates, gender kept", ORANGE))
+    fig, axes = plt.subplots(1, 2, figsize=(10, 0.55 * len(bases) + 1.4), sharey=True)
+    panels = ((axes[0], rows, ("top1", "top1_low", "top1_high"), "Target ranked first, N = 100"),
+              (axes[1], genders, ("all", "all_low", "all_high"), "Gender guessed correctly"))
+    for ax, source, (value, low, high), title in panels:
+        for i, base in enumerate(reversed(bases)):
+            for shift, (suffix, label, c) in zip((0.22, 0, -0.22), kinds):
+                r = source.get(base + suffix)
+                if r is None or r[value] is None:
+                    continue
+                y = i + shift
+                ax.plot([pct(r[low]), pct(r[high])], [y, y], color=c, lw=2, alpha=0.45, zorder=3,
+                        solid_capstyle="round")
+                dot(ax, pct(r[value]), y, c, label=label if i == 0 else None)
+        ax.set_yticks(range(len(bases)), [name(b) for b in reversed(bases)])
+        ax.set_ylim(-0.6, len(bases) - 0.4)
+        ax.grid(axis="y", visible=False)
+        percent_axis(ax, "x")
+        ax.set_xlabel("Documents (95% interval)")
+        ax.set_title(title)
+    axes[1].legend(fontsize=8, loc="lower right", bbox_to_anchor=(1.0, 1.06), ncols=3)
     fig.tight_layout()
     return fig
 
@@ -332,7 +376,8 @@ def main_table(data):
 
 
 FIGURES = {"headline_n100": lambda d: headline(d, 100), "headline_n10": lambda d: headline(d, 10),
-           "reid": reid_figure, "dropout": dropout, "k_buckets": k_buckets, "gender": gender,
+           "reid": reid_figure, "dropout": dropout, "k_buckets": k_buckets, "surrogates": surrogates,
+           "gender": gender,
            "lists": lists}
 
 

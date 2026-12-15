@@ -12,6 +12,7 @@ sys.path.insert(0, str(ROOT / "evaluation"))
 import plots as pl  # noqa: E402
 
 CONDITIONS = [c for c in pl.NAMES if c not in ("no_document", "unmasked")]
+PLAIN = [c for c in CONDITIONS if not pl.rewritten(c)]
 
 
 def reid_row(cond, top1, n=100, design="balanced"):
@@ -51,7 +52,16 @@ def test_figures_without_data_are_skipped():
 def test_partial_data_leaves_room_for_every_condition(data):
     data["reid"] = [r for r in data["reid"] if r["n"] == 100 or r["condition"] in ("rule", "no_document")]
     fig = pl.reid_figure(data)
-    assert [len(ax.get_yticks()) for ax in fig.axes] == [len(CONDITIONS) + 1] * 2
+    assert [len(ax.get_yticks()) for ax in fig.axes] == [len(PLAIN) + 1] * 2
+    pl.plt.close("all")
+
+
+def test_rewritten_text_gets_its_own_figure(data):
+    assert pl.rewritten("rule_sur_naive") and pl.rewritten("gold_full_neutral")
+    assert not pl.rewritten("rule") and not pl.rewritten("gold_full")
+    fig = pl.surrogates(data)
+    assert [t.get_text() for t in fig.axes[0].get_yticklabels()][-1] == "all masked"
+    assert len(fig.axes[0].get_yticks()) == len(pl.SURROGATE_BASES)
     pl.plt.close("all")
 
 

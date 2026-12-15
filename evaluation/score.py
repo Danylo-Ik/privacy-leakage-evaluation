@@ -10,7 +10,7 @@ population. Writes to OUT:
 - reid.csv        re-identification per design, N and condition, with the no-document baseline
 - attributes.csv  attribute inference against always guessing the commonest value
 - gender.csv      gender accuracy per condition and genre
-- k_buckets.csv   top-1 by k for documents whose target name is fully masked
+- k_buckets.csv   top-1 by k for documents whose target name is fully masked (no rewritten text)
 
 Intervals are 95% bootstrap intervals over documents. In by_doc.csv a rank of 0 means the
 target was not among the five answers and an empty rank means the attack was not run.
@@ -39,6 +39,7 @@ BOOTSTRAP = 2000
 SEED = 5
 BUCKETS = ((1, 1), (2, 5), (6, 50), (51, None))
 FAILED = ("llm_failed", "neutral_failed")  # rows the masker could not produce; left out
+REWRITTEN = ("_sur_naive", "_sur_aware", "_neutral")  # text changed beyond masking; k does not see it
 EXPOSED_BY = {"birth_decade": "birth_year", "oblast": "oblast", "occupation": "occupation"}
 
 
@@ -260,12 +261,14 @@ def bucket_name(low, high):
 
 
 def bucket_table(by_doc):
-    """Top-1 by k, only where the target's name is fully masked; all conditions pooled."""
+    """Top-1 by k, only where the target's name is fully masked; all conditions pooled
+    except the rewritten ones (surrogates, gender-neutral text), whose k is that of plain masking."""
     out = []
     for n in cd.SIZES:
         col = f"rank_balanced_{n}"
         for low, high in BUCKETS:
             part = [r for r in by_doc if r["target_closed"] and r[col] is not None
+                    and not r["system_or_condition"].endswith(REWRITTEN)
                     and r["k"] >= low and (high is None or r["k"] <= high)]
             pairs = [(sum(top(r[col], 1) for r in rows), len(rows))
                      for rows in group_by(part, "doc_id").values()]
