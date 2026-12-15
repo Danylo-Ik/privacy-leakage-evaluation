@@ -2,18 +2,77 @@
 \label{sec:rq3}
 
 \subsection{Setup}
-% Conditions: gold_nominative_only, gold_keep_diminutive; surrogates (naive, case- and
-% gender-aware) on gold_full and every system; gold_full_neutral as an upper bound on what
-% grammar leaks. Metrics: top-1, gender inference. Expected result. Real-data part.
-\tbd{Conditions, metric, expected result, real-data part}
+Ukrainian inflects names for case and marks the gender of a person on verbs in the past tense, adjectives and many role nouns (\uk{позивач} / \uk{позивачка}, ``plaintiff''). We test three ways this can leak through masking.
+
+\begin{description}
+  \item[Morphology of names.] A masker without morphology finds the dictionary form of a name and misses the others: \cond{gold_nominative_only} masks only nominative name forms. Ukrainian names also have diminutives (\uk{Оля} for \uk{Ольга}) that a list of full names misses: \cond{gold_keep_diminutive} leaves them open. Both are introduced in \cref{sec:rq2}; here we look at what they reveal beyond the name.
+  \item[Surrogates.] Instead of placeholders such as \uk{ОСОБА\_1}, the masked names are replaced with invented ones, inflected for the case of the original. \emph{Naive} surrogates draw a name regardless of the person's gender; \emph{aware} ones keep the gender, so the surrounding grammar still agrees. The masked spans are the same as in the base version, for \cond{gold_full} and every system.
+  \item[Gender-neutral rewrite.] To measure how much of the gender leak is grammar, the LLM used for masking rewrites \cond{gold_full} so that nothing about a masked person shows their gender: \uk{особа} (``the person'') as the subject, the present tense or impersonal forms instead of gendered past-tense verbs. All placeholders must stay; a rewrite that loses or invents one is retried, and still-gendered words get up to two fix rounds. We count the remaining gendered words (past-tense verbs, feminine role nouns and pronouns in sentences about a masked person) with pymorphy3. The result, \cond{gold_full_neutral}, has the same masked spans and the same facts, so the change in gender accuracy is what grammar alone gives away.
+\end{description}
+
+Metrics are gender inference and top-1 re-identification (\cref{sec:evaluation}). Expected result: gender stays visible after masking because of grammar; the rewrite removes most of it; gender-aware surrogates keep it and naive ones blur it.
+
+\paragraph{Real data.} On the 240 test decisions we create surrogates for the LLM masker and the union (\cref{sec:rq4}) and check a sample by hand for agreement errors. In the court registry we count how often grammar shows the gender of a masked person.
 
 \subsection{Results on synthetic data}
-% Known so far: with everything masked the attacker names the right gender in 91.8% of the
-% documents (commonest value 52.1%); news 100%, forum 93.9%, court 80.9%; all 29 court decisions
-% about women contain "позивачка".
-\tbd{Morphology conditions, surrogates, gender-neutral rewrite}
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lrrrr}
+\toprule
+ & & \multicolumn{2}{c}{Top-1 (\%)} \\
+\cmidrule(lr){3-4}
+Version & Gender (\%) & $N{=}100$ & $N{=}10$ \\
+\midrule
+all masked (placeholders) & 91.8 [87.0--95.9] & 13.7 [8.2--19.2] & 70.5 \\
+only nominative masked & 100 & 71.9 [64.4--78.8] & 94.5 \\
+diminutives left open & 91.8 & 26.7 [19.2--34.2] & 76.7 \\
+surrogates, naive & 80.1 [73.3--86.3] & 12.3 [7.5--17.8] & 54.1 \\
+surrogates, gender-aware & 100 & 15.8 [10.3--21.9] & 61.0 \\
+gender-neutral rewrite$^{*}$ & 47.4 [39.4--55.5] & 15.3 [9.5--21.9] & 55.5 \\
+\midrule
+commonest gender & 52.1 & & \\
+\bottomrule
+\end{tabular}
+\caption{Ukrainian-specific conditions on top of full masking, 146 synthetic documents. Gender: the attacker names the target's gender from the masked text; ``unknown'' counts as wrong. $^{*}$137 documents; on the same 137, full masking gives 91.2\% gender and 13.1\% top-1.}
+\label{tab:rq3}
+\end{table}
+
+\paragraph{Gender survives masking.} With every annotated span masked, the attacker names the target's gender in 91.8\% of the documents, against 52.1\% for the commonest value (\cref{tab:rq3}). It is never wrong when it answers: the 12 misses are ``unknown'', all for men. The cue is grammar. All 29 court decisions about women contain \uk{позивачка} and are all recognised; of the 18 about men, 9 are missed, since the masculine \uk{позивач} is also the generic form. None of the masking systems changes this: on their output the attacker names the gender in 89.0--96.6\% of the documents. Masking only nominative name forms leaves the other forms open, and the gender with them (100\%).
+
+\paragraph{The rewrite removes most of it.} 137 of the 146 rewrites kept every placeholder; the other 9 are left out. The rewrite brings the gendered words about masked persons from 5.4 to 1.2 per document; 49\% of the documents keep at least one. Most of these are past-tense verbs whose subject is the court or an event rather than a person (\uk{суд дійшов}, \uk{відбулася}), which the count cannot tell apart; 4 pronouns remain. Gender accuracy falls from 91.2\% to 47.4\% on the same documents, below the commonest value. The attacker answers in 64.2\% of the documents and is right in 73.9\% of its answers: every one of its 19 ``male'' answers is right, but only 46 of its 69 ``female'' answers. Part of the remaining signal may come from \uk{особа} itself, which is grammatically feminine, so the text says \uk{особа зазначила} whatever the person's gender; this would explain why women are still recognised in 63.9\% of the documents and men in 29.2\%. Our marker count does not predict the attacker: it is right in 60.0\% of the documents with no remaining marker and in 34.3\% of those with some, so it also uses cues the count does not see, such as the event or the occupation.
+
+By genre the rewrite works best on court decisions (gender 29.8\%, from 80.9\%) and news (38.6\%, from 100\%), and least on forum posts (73.9\%, from 93.5\%), where first-person narrators describe themselves in many ways.
+
+Re-identification hardly changes (15.3\% against 13.1\% at $N = 100$), but at $N = 10$ it falls from 70.8\% to 55.5\%. Among ten candidates, ruling out those of the other gender removes a large share of the list; among a hundred, the other facts in the profile matter more. Grammar is therefore a real but bounded leak: it gives away an attribute almost always, and it narrows a small candidate list, but it is not what identifies people in large ones. The rewrite is also costly: it lowers chrF by 7 points against \cond{gold_full} (\cref{sec:rq4}), and an LLM has to rewrite the whole text, with the risk of losing or changing content.
+
+\paragraph{Surrogates.} \Cref{tab:rq3-sur} shows top-1 with placeholders and with both kinds of surrogate. Surrogates lower top-1 by 5--15 points wherever the masker leaves something open: a real name part left by the masker is harder to tell apart when the text is full of plausible names. With everything masked the difference is within the intervals. Gender-aware surrogates give the gender away in 98.6--100\% of the documents, more than placeholders, since the invented name itself is gendered. Naive surrogates bring it down to 78.1--89.7\%, at the cost of text that no longer agrees: a woman's name with masculine verbs. They do not clearly lower re-identification further: naive and aware surrogates are within each other's intervals for every masker.
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lrrrrrr}
+\toprule
+ & \multicolumn{3}{c}{Top-1, $N{=}100$ (\%)} & \multicolumn{3}{c}{Gender (\%)} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+Masker & Placeh. & Naive & Aware & Placeh. & Naive & Aware \\
+\midrule
+rule-based & 61.6 & 48.6 & 48.6 & 95.9 & 89.7 & 100 \\
+spaCy NER & 59.6 & 44.5 & 47.9 & 96.6 & 84.9 & 99.3 \\
+Stanza NER & 56.8 & 43.2 & 43.8 & 96.6 & 81.5 & 100 \\
+NER-UK 13-class & 38.4 & 28.8 & 32.9 & 89.0 & 78.1 & 99.3 \\
+LLM masker & 35.6 & 20.5 & 23.3 & 90.4 & 80.8 & 98.6 \\
+all masked & 13.7 & 12.3 & 15.8 & 91.8 & 80.1 & 100 \\
+\bottomrule
+\end{tabular}
+\caption{Placeholders against surrogates on the same masked spans, 146 synthetic documents. Top-1 intervals are 5--8 points either way.}
+\label{tab:rq3-sur}
+\end{table}
 
 \subsection{Real data}
-% Gender still shown by grammar next to masked persons in the registry decisions (totals only);
-% surrogates on the test decisions, 30 checked by hand for agreement errors.
-\tbd{Registry gender counts, surrogate agreement check}
+\paragraph{Surrogates in court decisions.} We drew 30 person mentions, one from each of 30 test decisions, from the gender-aware surrogates of the union masker (\cref{sec:rq4}) and checked by hand whether the invented name agrees with its context in case and gender. 26 of the 30 agree (87\%, 95\% Wilson interval 70--95\%). Two are in the wrong case, one has the wrong gender and one has another error. The synthetic texts are shorter and simpler than court decisions, so this check is the only evidence on how the inflection holds up on real text; with 30 items it shows that errors occur, roughly one name in eight, not their exact rate. Each such error is a visible seam where a reader can tell that a name was replaced, and a wrong gender also gives a wrong signal about the person.
+
+% Planned: gender_marks.py on registry decisions: share of decisions in which grammar shows
+% a masked person's gender, totals only, after the supervisor's approval.
+\tbd{Registry gender counts}

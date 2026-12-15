@@ -28,6 +28,13 @@ uv run model_training/surrogates.py data/full                     # bases: gold_
 uv run model_training/surrogates.py data/full --bases gold_full --modes aware
 ```
 
+Hand check on the real decisions: `surrogate_check.py sample` picks 30 person mentions, one per decision, from `ner13+llm_sur_aware` and writes `data/real/surrogate_check.csv` (gitignored) with the surrogate marked `[[...]]` in its context and the naive version next to it; no original name is written. Fill `ok` (y/n) and, for n, `error` (case, gender, not_a_name, other); `score` prints the counts and a 95% interval. Result: 26 of 30 agree (87%, 70–95%); errors: case 2, gender 1, other 1.
+
+```
+uv run model_training/surrogate_check.py sample data/real
+uv run model_training/surrogate_check.py score data/real/surrogate_check.csv
+```
+
 ## Combined masker (RQ4)
 
 `combine.py` builds `ner13+llm` from the finished `ner13` and `llm` rows: every span either system masked, one placeholder per person across both. `run_all.py` and `mask_real.py` rebuild it whenever `ner13` or `llm` is run; to rebuild by hand: `uv run model_training/combine.py data/full`. On `data/full` it hides 0.81 of QI spans (ner13 0.62) and fully protects 12% of targets (every other system ~0%), at 0.10 over-masking.
@@ -57,6 +64,44 @@ On the 240 test decisions (share of gold mentions hidden; "persons" = people wit
 | ner13+llm | 0.99 | 1.00 | 0.98 | 0.74 |
 
 Over-masking is high for every system mostly because the registry leaves dates, courts and judges visible. The LLM run: ok=228, retry=12, failed=0; some names were skipped because the model copied them with a typo (a changed letter, a Latin "a"), so they could not be found in the text.
+
+## Utility (RQ4)
+
+`utility.py` measures how much of the text each version keeps, against the original: chrF (character 6-grams, β = 2, the sacreBLEU definition, 100 = unchanged), the share of characters masked, and over-masking: the share of letters and digits outside gold spans that were masked anyway. Surrogates and the neutral rewrite are scored on their final text, so their edits count. 95% bootstrap intervals over documents in the CSV. It prints numbers only, so it runs on the real decisions too.
+
+```
+uv run model_training/utility.py data/full                     # writes data/full/utility.csv
+uv run model_training/utility.py data/real --gold data_drive/test/240-deanonymized-court-decisions_pii-test.jsonl
+```
+
+Synthetic (146 documents; top-1 at N = 100 from `data/full/results/summary.csv`):
+
+| version | chrF | masked % | over-masking % | top-1 |
+|---|---|---|---|---|
+| unmasked | 100 | 0 | 0 | 99.3 |
+| rule | 77.3 | 19.7 | 0.7 | 61.6 |
+| spacy | 76.5 | 20.6 | 0.6 | 59.6 |
+| stanza | 76.2 | 20.9 | 0.6 | 56.8 |
+| llm | 73.9 | 22.2 | 1.5 | 35.6 |
+| ner13 | 73.5 | 22.6 | 2.6 | 38.4 |
+| ner13+llm | 70.6 | 25.2 | 3.9 | 25.3 |
+| gold_full | 70.3 | 25.9 | 0 | 13.7 |
+| gold_full_neutral | 63.3 | 26.2 | 0 | 15.3 |
+
+Text kept and re-identification fall together: no system is clearly better than another on both (llm and ner13 are within each other's intervals on both). ner13+llm keeps as much text as the gold masking (70.6 against 70.3) but spends 3.9% of it on words that needed no hiding, and still leaves quasi-identifiers open. The neutral rewrite costs 7 more chrF points than `gold_full`; chrF counts reworded grammar as lost even where the meaning stays. Surrogates raise chrF by 1.4–3.3 points over placeholders, because invented names share letters with real ones.
+
+Real decisions (240; gold = the test set's annotations, which leave judges, courts and dates open):
+
+| system | chrF | masked % | over-masking % |
+|---|---|---|---|
+| rule | 86.4 | 12.8 | 7.7 |
+| llm | 78.4 | 21.0 | 16.4 |
+| spacy | 77.3 | 21.6 | 17.3 |
+| ner13 | 76.6 | 22.3 | 18.0 |
+| ner13+llm | 74.3 | 24.7 | 20.5 |
+| stanza | 74.0 | 24.3 | 20.6 |
+
+The rule masker keeps the most text because it misses most addresses and numbers (recall 0.36 and 0.12 above). ner13+llm hides a fifth of the text that the registry would leave open, half to two thirds of it organisations (mostly courts) and a quarter dates; the LLM alone is the best trade-off of the single systems (mention recall 0.96 at 16.4% over-masking). The over-masking column in the recall table above is a different ratio: the share of masked characters that fall outside gold.
 
 ## Gender (RQ3)
 
