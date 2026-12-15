@@ -107,6 +107,8 @@ The rule masker keeps the most text because it misses most addresses and numbers
 
 `gender_marks.py` counts words that show a masked person's gender (past-tense verbs, feminine role nouns, pronouns) in sentences about a masked person or a first-person narrator. `neutral.py` asks the masking LLM to rewrite `gold_full` without them (prompt `docs/prompts/neutral_v2.md`; v1 lost 2 of 3 pilot rewrites because it counted a placeholder repeated in place of a pronoun as an error); rows `gold_full_neutral` keep the placeholders and the base spans, so the attacker's gender guess on them is the upper bound of what removing grammar can achieve. Rewrites without thinking; a rewrite that still has markers gets up to two fix rounds with thinking (`docs/prompts/neutral_fix_v1.md`), and one that keeps losing a placeholder a last try with thinking. On `data/full`: 137 of 146 usable (9 have `neutral_failed: true`, exclude them), gender markers 5.4 → 1.2 per document, documents with any 0.49. Most of what is left is the court ("суд дійшов", "встановив") or not about a person; 4 pronouns remain. Masculine role nouns ("переможцем") are kept as generic forms.
 
+On the 240 test decisions masked with their own annotations (totals only): 86.2% have a gendered word in a sentence about a masked person, 3.3 per decision; 52.9% have a feminine one (masculine verbs often belong to the court); 82 pronouns. ner13+llm output: 86.7%, 3.4 per decision.
+
 ```
 uv run model_training/gender_marks.py data/full --systems gold_full,gold_full_neutral
 uv run model_training/neutral.py data/full --limit 3     # look at 3 rewrites, writes nothing
