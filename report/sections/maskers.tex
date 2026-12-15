@@ -1,14 +1,45 @@
 \section{Masked versions}
 \label{sec:maskers}
 
+Every document is masked in several versions. A masked span is replaced by a typed placeholder (\uk{ОСОБА\_1}, \uk{МІСЦЕ\_2}, \uk{ДАТА\_1}, \dots); mentions of one entity share a placeholder, so the text keeps who is who. Offsets always refer to the original text, so every version is scored against the same gold spans.
+
 \subsection{Masking systems}
-% rule (regex + case forms of a generic name list), spacy (uk_core_news_trf), stanza,
-% ner13 (RoBERTa on NER-UK 2.0, 13 classes), llm (Qwen3-32B, zero-shot), ner13+llm (union).
-\tbd{Systems}
+Six systems cover the usual families of tools: rules, general and specialised NER models, a generative model, and a combination. None of them saw the population, the generator or the gold spans of the evaluation documents. The rules were written on five seed documents.
+
+\begin{description}
+  \item[Rule-based (\cond{rule}).] A list of Ukrainian first names, generated in all cases with pymorphy3, together with patronymic and surname suffixes, initials, name order and trigger words (\uk{позивач}, \uk{гр.}); a surname found once is masked everywhere in the document. Codes, dates, amounts and addresses are found with regular expressions, which the spaCy, Stanza and NER-UK maskers share.
+  \item[spaCy NER (\cond{spacy}).] The Ukrainian transformer pipeline \texttt{uk\_core\_news\_trf} with four entity types (person, location, organisation, miscellaneous).
+  \item[Stanza NER (\cond{stanza}).] Stanza's Ukrainian NER, trained on NER-UK 1.0, with the same four types.
+  \item[NER-UK 13-class (\cond{ner13}).] \texttt{uk\_ner\_web\_trf\_13class}, a RoBERTa-large model trained on NER-UK 2.0. Besides persons, places and organisations it tags jobs, dates, money and quantities, so it also masks occupations, the quasi-identifier the other NER models miss.
+  \item[LLM masker (\cond{llm}).] Qwen3-32B, zero-shot, served locally with vLLM. The prompt asks for every mention of eight categories (person, code, location, organisation, demographic fact, date, quantity, other identifying detail), grouped by entity. The model was chosen from a different family than the generator of the documents (Gemma), so it does not recognise its own style. Its answers are strings, which the masker locates in the text, including inflected forms; a string that does not occur in the text is skipped. Long texts are sent in pieces of about 6,000 characters cut at paragraph ends, and an empty or broken answer is retried once without thinking. On the synthetic documents no row failed; on the real decisions 12 of 240 needed the retry.
+  \item[NER-UK 13 + LLM (\cond{ner13+llm}).] The union of the two: every span either system masked. Overlapping spans of the same type are one entity, so a person keeps one placeholder across both systems. The two are complementary: NER-UK is consistent on names, places and dates, while the LLM also masks family status, children and other details no NER model tags.
+\end{description}
 
 \subsection{Controlled conditions}
-% Gold masking with deliberate holes: gold_full, gold_di_only, gold_edrsr_policy,
-% gold_drop_p05..p40, gold_miss_one_oblique, gold_keep_patronymic;
-% RQ3: gold_nominative_only, gold_keep_diminutive, surrogates (naive, case- and gender-aware),
-% gold_full_neutral; RQ5: QI ablation (one QI type left open).
-\tbd{Conditions table: name, what is left open, RQ}
+The controlled conditions start from the gold spans and leave chosen parts open, so that each leak can be measured on its own (\cref{tab:conditions}). Placeholders are numbered from all gold spans, so an entity has the same placeholder in every condition of a document.
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabularx}{\linewidth}{lXl}
+\toprule
+Condition & What is left open & RQ \\
+\midrule
+\cond{gold_full} & nothing: every annotated span is masked & 1--5 \\
+\cond{gold_di_only} & all quasi-identifiers; only direct identifiers are masked & 1, 5 \\
+\cond{gold_edrsr_policy} & what the court registry leaves open: everything except persons, direct-identifying addresses, numbers and codes (not case numbers), e-mails and birth years & 1, 5 \\
+\midrule
+\cond{gold_drop_p05} \dots\ \cond{gold_drop_p40} & 5, 10, 20 or 40\% of the mentions, chosen at random; a mention (e.g.\ surname, first name and patronymic together) is left open as a whole, and the sets are nested & 2 \\
+\cond{gold_miss_one_oblique} & one mention of the target in an oblique case & 2 \\
+\cond{gold_keep_patronymic} & the target's patronymic & 2 \\
+\midrule
+\cond{gold_nominative_only} & every name in an oblique case, as a masker that only knows dictionary forms & 2, 3 \\
+\cond{gold_keep_diminutive} & diminutive names (\uk{Сашко}, \uk{Тарасик}) & 2, 3 \\
+\cond{<base>_sur_naive} & nothing more than \cond{<base>}, but person placeholders become invented names of random gender, always in the nominative & 3 \\
+\cond{<base>_sur_aware} & as above, with the person's gender, surname type and every word's case kept & 3 \\
+\cond{gold_full_neutral} & nothing more than \cond{gold_full}, but the text is rewritten without gendered forms for masked persons & 3 \\
+\bottomrule
+\end{tabularx}
+\caption{Controlled conditions. Surrogate versions exist for \cond{gold_full} and every system (\cond{<base>}); they keep the base's masked spans, so recall is that of the base. The gender-neutral rewrite failed for 9 of the 146 documents, which are left out of that condition.}
+\label{tab:conditions}
+\end{table}

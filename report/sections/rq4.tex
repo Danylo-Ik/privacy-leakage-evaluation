@@ -2,13 +2,82 @@
 \label{sec:rq4}
 
 \subsection{Setup}
-% Systems: rule, spacy, stanza, ner13, llm, ner13+llm. Privacy: recall, k, top-1, attributes.
-% Utility: similarity of the masked to the original text. Expected result. Real-data part.
-\tbd{Conditions, metric, expected result, real-data part}
+We compare six systems (\cref{sec:maskers}): the rule-based masker, spaCy and Stanza NER, NER-UK 13-class, the LLM masker (Qwen3-32B, zero-shot) and the union of NER-UK 13-class and the LLM masker (\cond{ner13+llm}). Fully masked gold text (\cond{gold_full}) is the reference for masking exactly what has to be masked.
+
+\paragraph{Privacy.} Name-mention and QI recall, the share of documents with $k = 1$, re-identification at $N = 100$ and attribute inference, as in \cref{sec:evaluation}.
+
+\paragraph{Utility.} How much of the text a version keeps, measured against the original text:
+\begin{description}
+  \item[chrF:] character $n$-gram F-score ($n = 1 \dots 6$, $\beta = 2$, spaces ignored, the sacreBLEU definition) of the masked against the original text; 100 is the unchanged text. Every masked span lowers it, so \cond{gold_full} marks the level of a masker that hides exactly the annotated spans.
+  \item[Over-masking:] the share of letters and digits outside gold spans that a system masks anyway, i.e. text that did not need hiding.
+\end{description}
+Both are proxies: they count what is kept, not whether the masked text still serves a downstream task.
+
+\paragraph{Expected result.} Systems that hide more quasi-identifiers protect better and keep less text. The question is whether some system gets more protection for the same loss of text.
+
+\paragraph{Real data.} All six systems mask the 240 test decisions; we score them against the decisions' own annotations (persons, addresses, numbers, other information), with the open-mention rule of \cref{sec:evaluation}. Besides mention recall we report the share of persons with every mention hidden and the share of decisions in which every person is fully hidden, and the same utility measures. Only aggregate numbers leave the machine; no decision text is shown or attacked.
 
 \subsection{Results on synthetic data}
-\tbd{Privacy against utility for every system}
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lrrrrrrrr}
+\toprule
+ & \multicolumn{5}{c}{Privacy (\%)} & & \multicolumn{2}{c}{Utility} \\
+\cmidrule(lr){2-6}\cmidrule(lr){8-9}
+System & Names & QI & $k{=}1$ & Top-1 & Occup. & & chrF & Over (\%) \\
+\midrule
+rule-based & 98.1 & 50.0 & 38.4 & 61.6 & 69.9 & & 77.3 & 0.7 \\
+spaCy NER & 95.9 & 56.5 & 38.4 & 59.6 & 69.9 & & 76.5 & 0.6 \\
+Stanza NER & 97.9 & 57.6 & 28.1 & 56.8 & 70.5 & & 76.2 & 0.6 \\
+NER-UK 13-class & 99.4 & 62.1 & 6.2 & 38.4 & 36.3 & & 73.5 & 2.6 \\
+LLM masker & 98.2 & 58.5 & 6.2 & 35.6 & 42.5 & & 73.9 & 1.5 \\
+NER-UK 13 + LLM & 99.7 & 80.5 & 0.0 & 25.3 & 32.9 & & 70.6 & 3.9 \\
+\midrule
+all masked & 100 & 100 & 0.0 & 13.7 & 31.5 & & 70.3 & 0.0 \\
+unmasked text & 0 & 0 & 100 & 99.3 & 69.9 & & 100 & 0.0 \\
+\bottomrule
+\end{tabular}
+\caption{Masking systems on 146 synthetic documents. Names: name-mention recall. Top-1: re-identification at $N = 100$. Occup.: occupation inferred from the masked text. chrF: text kept, against the original. Over: share of text outside gold spans masked anyway. chrF intervals are about $\pm 0.8$.}
+\label{tab:rq4}
+\end{table}
+
+The systems fall into two groups (\cref{tab:rq4}). The rule-based, spaCy and Stanza maskers keep the most text (chrF 76--77) and leave 28--38\% of the documents identifiable by $k = 1$; the attacker ranks the target first in 57--62\%. NER-UK 13-class and the LLM masker keep less (chrF 74) and hide enough quasi-identifiers to bring $k = 1$ down to 6.2\% and top-1 to 36--38\%. Their union keeps as much text as the gold masking (70.6 against 70.3) and gives the lowest top-1 of all systems, 25.3\%.
+
+Text kept and protection fall together. No system is clearly better than another on both: the LLM masker and NER-UK 13-class are within each other's intervals on chrF and on top-1. The union shows the cost of the extra protection twice: it keeps as much text as \cond{gold_full} but spends 3.9\% of the unannotated text on words that needed no hiding, and still leaves 19.5\% of the quasi-identifiers open, so its top-1 stays well above the 13.7\% of \cond{gold_full}.
+
+Which quasi-identifiers a system hides matters more than how many. The rule-based, spaCy and Stanza maskers hide 50--58\% of the quasi-identifiers, the LLM masker 58.5\%, about the same, but the occupation can be read from 70\% of the rule-based, spaCy and Stanza outputs against 42.5\% of the LLM masker's. No system hides gender: the attacker names it in 89.0--96.6\% of the documents, as against 91.8\% for \cond{gold_full} (\cref{sec:rq3}).
 
 \subsection{Real data}
-% Every system on the 240 test decisions: task evaluate.py and our recall (mention vs person, by case).
-\tbd{Scores on the test decisions}
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lrrrrrrrr}
+\toprule
+ & \multicolumn{4}{c}{Mentions hidden (\%)} & \multicolumn{2}{c}{Persons hidden (\%)} & & \\
+\cmidrule(lr){2-5}\cmidrule(lr){6-7}
+System & All & Persons & Addr. & Numbers & Persons & Decisions & chrF & Over (\%) \\
+\midrule
+rule-based & 80.9 & 98.9 & 36.5 & 12.3 & 98.6 & 93.3 [90--96] & 86.4 & 7.7 \\
+spaCy NER & 90.7 & 98.1 & 51.5 & 76.5 & 94.1 & 78.8 [74--84] & 77.3 & 17.3 \\
+Stanza NER & 90.9 & 98.8 & 43.8 & 77.9 & 96.5 & 86.3 [82--91] & 74.0 & 20.6 \\
+NER-UK 13-class & 93.2 & 97.4 & 67.8 & 82.3 & 92.5 & 73.8 [68--79] & 76.6 & 18.0 \\
+LLM masker & 96.4 & 98.4 & 70.8 & 98.2 & 96.2 & 85.8 [81--90] & 78.4 & 16.4 \\
+NER-UK 13 + LLM & 99.0 & 100.0 & 89.3 & 98.9 & 99.9 & 97.9 [96--100] & 74.3 & 20.5 \\
+\bottomrule
+\end{tabular}
+\caption{Masking systems on the 240 test decisions (3,685 annotated mentions, 862 persons). Persons hidden: people with every mention hidden, and decisions in which every person is. Brackets: 95\% bootstrap intervals over decisions. Over: share of text outside gold spans masked anyway.}
+\label{tab:rq4-real}
+\end{table}
+
+On the real decisions the union is again the most protective system and the only one close to complete (\cref{tab:rq4-real}): it hides 99.0\% of the mentions, every mention of 99.9\% of the persons, and every person in 97.9\% of the decisions. Of the single systems, the LLM masker hides the most mentions (96.4\%) and is the only one that finds almost all numbers (98.2\%); NER-UK 13-class is second on mentions and addresses.
+
+The person-level view changes the ranking, as in \cref{sec:rq1}. NER-UK 13-class hides more mentions than spaCy, Stanza and the rule-based masker, but it fully hides every person in only 73.8\% of the decisions, the lowest of all systems. The rule-based masker hides only 80.9\% of the mentions, since it misses most addresses and numbers, but it hides every person in 93.3\% of the decisions, second only to the union. Mention recall over all types rewards finding numbers and addresses; person-level recall rewards never missing a single name in a long text. Name mentions in oblique cases are found as often as in the nominative (95--100\% for every system), unlike the controlled conditions of \cref{sec:rq2}, where a single open oblique form was enough to re-identify.
+
+The LLM masker missed some names in a way specific to generative masking: it was asked to return the strings to mask, and for some names it returned them with a typo (a changed letter or a Latin character), so they could not be found in the text and stayed open. Running it alongside a token-level tagger, as the union does, covers these.
+
+Utility follows the same order as protection. The rule-based masker keeps the most text (chrF 86.4) because it masks little beyond names. The other systems mask 16--21\% of the text that the annotation leaves open. About half to two thirds of it is tagged as organisations, mostly courts and other public bodies, and a quarter as dates; the annotation and the court registry leave both visible. The union hides the most of it (20.5\%) together with Stanza (20.6\%), which buys much less protection for it.
+
+\paragraph{Summary.} No single system both protects and keeps text best. The union of a token-level NER model and an LLM masker is the most protective on synthetic and real data and costs about a fifth of the public text; if that is too much, the LLM masker alone hides the most mentions of the single systems, and the rule-based masker hides every person in more decisions and keeps the most text, provided addresses and numbers are handled separately.
