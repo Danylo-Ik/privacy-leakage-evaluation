@@ -23,12 +23,12 @@ def mask(start, end):
 
 
 def test_half_masked_word_is_closed():
-    text = "Іван Бойко"  # «Бойко» is 5 letters at 5..10
-    assert recall.is_open(text, 5, 10, recall.coverage(text, [mask(5, 7)]))      # 2 of 5
-    assert not recall.is_open(text, 5, 10, recall.coverage(text, [mask(5, 8)]))  # 3 of 5
+    text = "Іван Бойко"
+    assert recall.is_open(text, 5, 10, recall.coverage(text, [mask(5, 7)]))
+    assert not recall.is_open(text, 5, 10, recall.coverage(text, [mask(5, 8)]))
     text = "Олег"
-    assert recall.is_open(text, 0, 4, recall.coverage(text, [mask(0, 1)]))       # 1 of 4
-    assert not recall.is_open(text, 0, 4, recall.coverage(text, [mask(0, 2)]))   # 2 of 4
+    assert recall.is_open(text, 0, 4, recall.coverage(text, [mask(0, 1)]))
+    assert not recall.is_open(text, 0, 4, recall.coverage(text, [mask(0, 2)]))
 
 
 def one_doc(tagged, genre="news"):
@@ -60,7 +60,7 @@ def test_gold_conditions(seed):
     assert full["over_masking"] == 0.0
     miss = results["gold_miss_one_oblique"]["metrics"]
     assert miss["target_protected"] == 0.0
-    assert miss["mention_recall"] > 0.8  # the gap RQ1 is about
+    assert miss["mention_recall"] > 0.8
     di = results["gold_di_only"]["metrics"]
     assert di["mention_recall|type=QI"] == 0.0 and di["fully_protected"] == 0.0
 
@@ -85,7 +85,6 @@ def test_failed_llm_rows_are_skipped(seed):
 
 
 def test_names_only_gold_works():
-    # official test set style: PERSON spans only, few fields
     text = "Позивач Бойко звернувся до суду."
     doc = {"doc_id": "D1", "text": text,
            "spans": [{"start": 8, "end": 13, "category": "PERSON", "entity_id": "E1"}]}

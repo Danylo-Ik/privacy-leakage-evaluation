@@ -1,16 +1,5 @@
-"""Automatic checks on gold documents.
-
-Usage: python data_understanding/checks.py [DIR]   (default data/seed)
-Reads gold_docs.jsonl and population.csv (and fact_plans.jsonl if it exists), prints
-PASS/FAIL per document and writes check_report.jsonl. Exits with 1 if any document fails.
-
-1. validator: offsets, fields, leftover tags, owners
-2. plan coverage: every planned fact, identifier and name form is in the document
-3. untagged names: a form of the target's name, or a side character's name, outside a span
-4. consistency: age or birth year, number of children, and settlement/oblast spans match the population
-5. family status: a word like «заміжня» or «мій чоловік» outside a span
-6. sanity: length for the genre, at least 3 mentions of the target
-"""
+"""Check generated gold documents: tags, planned facts, untagged names, consistency.
+Usage: python data_understanding/checks.py [DIR]; exits with 1 if any document fails."""
 import json
 import re
 import sys
@@ -27,8 +16,6 @@ MIN_MENTIONS = 3
 NUMBER_WORDS = {"двох": 2, "двоє": 2, "двома": 2, "трьох": 3, "троє": 3, "трьома": 3,
                 "чотирьох": 4, "четверо": 4, "п’ятьох": 5, "п’ятеро": 5}
 ONE_CHILD = ("син", "доньк", "дочк", "дочер", "дитин")
-# words that give away family status; a spouse only counts after a possessive,
-# since «чоловік» alone usually just means "a man"
 STATUS_WORDS = re.compile(r"(?<![\w’])(?:(?:не)?заміжн\w*|(?:не)?одружен\w*|розлуч\w*|вдов\w*|"
                           r"вдівц?е?ць|вдівц\w*|овдові\w*|шлюб\w*)(?![\w’])", re.I)
 SPOUSE = re.compile(r"(?<![\w’])(чолов(?:ік|іка|іку|ікові|іком)|дружин(?:а|и|і|у|ою))(?![\w’])",
@@ -38,18 +25,19 @@ POSSESSIVE = re.compile(r"(?:мій|моя|мого|моєї|моєму|моїй
 
 
 def find_word(text, form):
-    """Start offsets of `form` as a whole word or phrase."""
+    """Find where a word or phrase starts in the text."""
     pattern = r"(?<![\w’])" + re.escape(form) + r"(?![\w’])"
     return [m.start() for m in re.finditer(pattern, text)]
 
 
 def covered(text, spans, start, end):
-    """True if every non-space character in [start, end) is inside some span."""
+    """Check that every letter in a range is inside some span."""
     return all(any(s["start"] <= i < s["end"] for s in spans)
                for i in range(start, end) if not text[i].isspace())
 
 
 def untagged_names(doc, person, plan=None):
+    """Find names of the target or side characters that have no tag."""
     text, spans = doc["text"], doc["spans"]
     target = {w for w in names.forms(person["first_name"], person["patronymic"], person["surname"],
                                      person["gender"], person.get("surname_type"))
@@ -70,7 +58,7 @@ def untagged_names(doc, person, plan=None):
 
 
 def age_or_year(span):
-    """Return ('year', 1978), ('age', 34) or None."""
+    """Read an age or a birth year from a span."""
     year = re.search(r"\b(19|20)\d{2}\b", span["text"])
     if year:
         return "year", int(year.group(0))
@@ -79,6 +67,7 @@ def age_or_year(span):
 
 
 def children_count(text):
+    """Read the number of children from a phrase."""
     t = text.lower()
     if "не має дітей" in t or "бездітн" in t or "без дітей" in t:
         return 0
@@ -94,6 +83,7 @@ def children_count(text):
 
 
 def consistency(doc, person):
+    """Compare age, children and places in the text with the population."""
     errors = []
     born = int(person["birth_year"])
     for s in doc["spans"]:
@@ -123,6 +113,7 @@ def consistency(doc, person):
 
 
 def plan_coverage(doc, plan):
+    """Find planned facts, identifiers and name forms missing from the text."""
     errors = []
     mine = [s for s in doc["spans"] if s.get("owner") == "E1"]
     for attr in sorted({f["attr"] for f in plan["facts"]}):
@@ -144,8 +135,7 @@ def plan_coverage(doc, plan):
 
 
 def family_status(doc):
-    """Untagged words that give away family status. A spouse word only counts after a
-    possessive or right before a tagged name, since «чоловік» alone often just means "a man"."""
+    """Find untagged words that give away family status."""
     text, spans = doc["text"], doc["spans"]
     name_starts = {s["start"] for s in spans if s["category"] == "PERSON"}
     found = [m.span() for m in STATUS_WORDS.finditer(text)]
@@ -158,6 +148,7 @@ def family_status(doc):
 
 
 def sanity(doc):
+    """Check length, merged name tags and how often the target is named."""
     errors = []
     for s in doc["spans"]:
         if s["category"] == "PERSON" and s["name_part"] != "initials" and " " in s["text"].strip():
@@ -174,6 +165,7 @@ def sanity(doc):
 
 
 def check_doc(doc, population, plan=None):
+    """Run every check on one document."""
     by_id = population if isinstance(population, dict) else {p["person_id"]: p for p in population}
     errors = st.validate_gold([doc], list(by_id.values()))
     person = by_id.get(doc["person_id"])
@@ -189,6 +181,7 @@ def check_doc(doc, population, plan=None):
 
 
 def check_dir(data_dir):
+    """Check every document in a folder and write the report."""
     data_dir = Path(data_dir)
     population = {p["person_id"]: p for p in st.load_population(data_dir / "population.csv")}
     plans = {}

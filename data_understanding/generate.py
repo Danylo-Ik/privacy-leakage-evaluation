@@ -1,14 +1,5 @@
-"""Generate tagged gold documents from fact plans with an LLM.
-
-Usage:
-    python data_understanding/generate.py DIR [--limit N] [--doc D101] [--workers 8]
-                                          [--out OUT] [--model MODEL]
-
-Reads DIR/fact_plans.jsonl and DIR/population.csv. Writes gold_docs.jsonl,
-masked_docs.jsonl and generation_log.jsonl to OUT (default DIR).
-A document that fails the checks is sent back with the list of errors, up to two times;
-after that it is dropped and the failure stays in the log.
-"""
+"""Write tagged documents from the plans with an LLM, check them and retry with the errors.
+Usage: python data_understanding/generate.py DIR [--limit N] [--doc ID] [--workers N] [--out DIR]"""
 import argparse
 import json
 import os
@@ -54,6 +45,7 @@ EXAMPLES = {"court": ["D002", "D003"], "news": ["D001", "D004"], "forum": ["D005
 
 
 def load_prompt(path=PROMPT_FILE):
+    """Read the prompt file and split it into its parts."""
     sections, name = {}, None
     for line in path.read_text(encoding="utf-8").splitlines():
         if line.startswith("## "):
@@ -65,12 +57,14 @@ def load_prompt(path=PROMPT_FILE):
 
 
 def fill(template, **values):
+    """Put values into a prompt template."""
     for k, v in values.items():
         template = template.replace("{" + k + "}", str(v))
     return template
 
 
 def describe_plan(plan):
+    """Write the plan out as text for the prompt."""
     t = plan["target"]
     gender = "woman" if t["gender"] == "F" else "man"
     target = f"{t['first_name']} {t['patronymic']} {t['surname']}, {gender}"
@@ -101,6 +95,7 @@ def describe_plan(plan):
 
 
 def build_messages(plan, prompt=None):
+    """Build the chat messages for one plan."""
     prompt = prompt or load_prompt()
     seeds = {d["doc_id"]: d["tagged"] for d in SEED_DOCS}
     examples = "\n\n---\n\n".join(seeds[i] for i in EXAMPLES[plan["genre"]])
@@ -111,23 +106,26 @@ def build_messages(plan, prompt=None):
 
 
 def extract_tagged(reply):
+    """Take the tagged text out of the model's reply."""
     text = reply.strip()
     fence = re.match(r"^```[a-zA-Z]*\n(.*?)\n?```$", text, re.S)
     return fence.group(1).strip() if fence else text
 
 
 def to_gold(plan, tagged):
+    """Turn tagged text into a gold document."""
     text, spans = st.parse_tagged(tagged)
     return {"doc_id": plan["doc_id"], "person_id": plan["person_id"], "target_entity_id": "E1",
             "genre": plan["genre"], "doc_year": plan["doc_year"], "text": text, "spans": spans}
 
 
 def check(doc, plan, population):
+    """Run the checks on a generated document."""
     return checks.check_doc(doc, population, plan)
 
 
 def generate_one(plan, population, checker=check, prompt=None):
-    """Return (gold_doc or None, log entries)."""
+    """Generate one document, retrying with the errors."""
     prompt = prompt or load_prompt()
     messages = build_messages(plan, prompt)
     log = []
@@ -158,6 +156,7 @@ def generate_one(plan, population, checker=check, prompt=None):
 
 
 def pick(plans, limit=None, doc=None):
+    """Choose which plans to generate, balanced by genre."""
     if doc:
         return [p for p in plans if p["doc_id"] == doc]
     if limit is None:
@@ -172,12 +171,14 @@ def pick(plans, limit=None, doc=None):
 
 
 def write_jsonl(path, rows):
+    """Write rows to a JSONL file."""
     with open(path, "w", encoding="utf-8") as f:
         for r in rows:
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
 
 
 def run(data_dir, out_dir=None, limit=None, doc=None, workers=None):
+    """Generate documents for a folder and write the gold, masked and log files."""
     data_dir = Path(data_dir)
     out_dir = Path(out_dir or data_dir)
     out_dir.mkdir(parents=True, exist_ok=True)

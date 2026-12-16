@@ -1,23 +1,5 @@
-"""Recall metrics for masked documents (DU-9). Definitions: docs/methods.md.
-
-Usage: python data_understanding/recall.py [DIR] [--with-k] [--boot N] [--out DIR]
-
-Reads DIR/gold_docs.jsonl and DIR/masked_docs.jsonl (default data/full), prints one row per
-system or condition and writes recall_report.csv and recall_by_doc.jsonl.
-
-- mention: adjacent name parts of one person are one mention; any other span is its own
-- open: a mention is open if any of its words is less than half covered by masked spans
-  (the official rule). Labels are ignored: hiding a name as ОРГАНІЗАЦІЯ still counts.
-- mention recall: closed mentions / all mentions
-- entity recall: share of persons with every mention closed; risk by name = 1 - that
-- target protected: every mention of the target's name is closed
-- fully protected: every span the target owns (name and attributes) is closed
-- over-masking: share of masked characters outside gold spans
-
-Splits by DI/QI, category, case (nom vs oblique) and genre are per mention; the split
-by name part is per span (a mention can hold several parts). 95% intervals come from
-resampling documents, the same resample for every system.
-"""
+"""Score masked documents: how many mentions and people stay hidden, with splits and intervals.
+Usage: python data_understanding/recall.py [DIR] [--with-k] [--boot N] [--out DIR]"""
 import argparse
 import csv
 import json
@@ -36,7 +18,6 @@ DEFAULT_DIR = HERE.parent / "data" / "full"
 WORD = re.compile(r"[\w’]+")
 BOOT = 1000
 CI_METRICS = ["mention_recall", "entity_recall", "target_protected", "fully_protected"]
-# metric name -> (numerator key, denominator key) in the per-doc counts
 METRICS = {
     "mention_recall": ("m_closed:all", "m:all"),
     "entity_recall": ("p_safe", "p"),
@@ -48,6 +29,7 @@ METRICS = {
 
 
 def coverage(text, masked_spans):
+    """Mark which characters are masked."""
     covered = [False] * len(text)
     for m in masked_spans:
         for i in range(max(0, m["start"]), min(len(text), m["end"])):
@@ -56,7 +38,7 @@ def coverage(text, masked_spans):
 
 
 def is_open(text, start, end, covered):
-    """True if any word in [start, end) is less than half masked."""
+    """Check whether any word in a range is less than half masked."""
     for w in WORD.finditer(text, start, end):
         if 2 * sum(covered[w.start():w.end()]) < w.end() - w.start():
             return True
@@ -64,7 +46,7 @@ def is_open(text, start, end, covered):
 
 
 def doc_mentions(doc):
-    """Mentions as lists of spans: name parts grouped per person, every other span alone."""
+    """Group spans into mentions."""
     spans, out = doc["spans"], []
     people = {s["entity_id"] for s in spans if s["category"] == "PERSON"}
     for ent in people:
@@ -74,6 +56,7 @@ def doc_mentions(doc):
 
 
 def mention_case(m):
+    """Tell whether a name mention is nominative or oblique."""
     cases = [s.get("case") for s in m]
     if all(c is None for c in cases):
         return None
@@ -81,6 +64,7 @@ def mention_case(m):
 
 
 def groups(m, doc, target):
+    """List the splits a mention belongs to."""
     s0 = m[0]
     g = ["all", f"type={'DI' if any(s.get('id_type') == 'DI' for s in m) else 'QI'}",
          f"cat={s0['category']}", f"genre={doc.get('genre')}"]
@@ -91,7 +75,7 @@ def groups(m, doc, target):
 
 
 def score_doc(doc, row):
-    """Counts for one (doc, masked row) and the list of open mentions."""
+    """Count hidden and open mentions in one masked document."""
     text, target = doc["text"], doc.get("target_entity_id")
     covered = coverage(text, row["masked_spans"])
     c, open_mentions = Counter(), []
@@ -136,10 +120,12 @@ def score_doc(doc, row):
 
 
 def ratio(c, num, den):
+    """Divide two counts, or None if there is nothing to divide by."""
     return c[num] / c[den] if c[den] else None
 
 
 def metrics_from(c):
+    """Turn counts into metrics."""
     out = {name: ratio(c, n, d) for name, (n, d) in METRICS.items()}
     for key in c:
         if key.startswith("m:") and key != "m:all":
@@ -152,7 +138,7 @@ def metrics_from(c):
 
 
 def bootstrap(per_doc, doc_ids, n=BOOT, seed=0):
-    """{system: {metric: (low, high)}} for the headline metrics, resampling documents."""
+    """95% intervals by resampling documents."""
     rng = random.Random(seed)
     samples = [[rng.choice(doc_ids) for _ in doc_ids] for _ in range(n)]
     keys = sorted({k for m in CI_METRICS for k in METRICS[m]})
@@ -179,7 +165,7 @@ def bootstrap(per_doc, doc_ids, n=BOOT, seed=0):
 
 
 def evaluate(gold_docs, rows, boot=BOOT):
-    """Returns (results, by_doc, skipped). results: {system: {"n", "metrics", "ci"}}."""
+    """Score every system and condition."""
     gold = {d["doc_id"]: d for d in gold_docs}
     per_doc, by_doc, skipped = {}, [], Counter()
     for r in rows:
@@ -207,6 +193,7 @@ def evaluate(gold_docs, rows, boot=BOOT):
 
 
 def add_k(results, data_dir, gold_docs, rows):
+    """Add the k numbers to the results."""
     import uniqueness as uq
     pop = st.load_population(data_dir / "population.csv")
     rows = [r for r in rows if not r.get("llm_failed")]
@@ -224,10 +211,12 @@ COLUMNS = [("mention", "mention_recall"), ("DI", "mention_recall|type=DI"),
 
 
 def fmt(v):
+    """Format a number for the table."""
     return "    -" if v is None else f"{v:5.2f}"
 
 
 def print_table(results, with_k=False):
+    """Print the results table."""
     cols = COLUMNS + ([("k=1", "k1_share"), ("med k", "median_k")] if with_k else [])
     print(f"{'system':24}{'n':>4}" + "".join(f"{h:>9}" for h, _ in cols))
     for system, r in results.items():
@@ -246,6 +235,7 @@ def print_table(results, with_k=False):
 
 
 def write_report(results, path):
+    """Write the results to CSV."""
     with open(path, "w", encoding="utf-8", newline="") as f:
         w = csv.writer(f)
         w.writerow(["system_or_condition", "metric", "value", "ci_low", "ci_high", "n_docs"])
@@ -258,6 +248,7 @@ def write_report(results, path):
 
 
 def main(argv=None):
+    """Score a folder and write the reports."""
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("data_dir", nargs="?", type=Path, default=DEFAULT_DIR)
     ap.add_argument("--with-k", action="store_true", help="add k = 1 share and median k")
