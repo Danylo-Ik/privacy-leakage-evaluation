@@ -43,6 +43,13 @@ Single leaks show the same. One oblique-case name mention left open gives 74.0\%
 Masking only the nominative forms, as a masker without morphology would, leaves 42.9\% of the mentions open and gives 71.9\%. Diminutives are rare: only 24 documents contain one, so the condition gives 26.7\% overall, but 66.7\% in those 24 documents.
 
 \subsection{Real data}
-% Synthetic risk per QI type next to its frequency in the registry decisions (from the
-% registry counts): what the registry's masking leaves in practice.
-\tbd{Synthetic risk per QI type next to its frequency in the registry}
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{qi_types}
+\caption{Left: re-identification at $N = 100$ when only the target's facts of one type are visible (orange) and with everything masked on the same documents (grey mark); in brackets the number of documents. Right: the same top-1 against the share of the 36,537 registry decisions of 2024 in which that type stands within 200 characters of \uk{ОСОБА\_n}. Birth year or age adds two registry counts, an upper bound of their union. The event is left out on the right: every decision describes one.}
+\label{fig:qi-registry}
+\end{figure}
+
+We cannot attack real decisions, but we can check whether the leaks that matter in the synthetic data occur in them. \Cref{fig:qi-registry} puts the re-identification rate of each quasi-identifier type, left visible alone (\cref{sec:rq5}), next to how often that type appears next to a masked person in the registry decisions (\cref{tab:rq5-registry}). The two orderings largely agree. The settlement is both the most dangerous single fact (75.3\%) and the most common one next to \uk{ОСОБА\_n} (39.1\% of the decisions); occupation follows on both (54.5\% and 26.1\%), and the oblast is close (47.5\% and 27.8\%). Birth year and age are as dangerous as the oblast but rare in the registry (3.4\% at most), since the registry masks dates of birth. Family status, the least dangerous type, appears next to 12.7\% of the masked persons. On top of these, every decision carries the event of the case with its year.
+
+In the terms of this section, the registry's masking is an incomplete masking in which the names are complete and the quasi-identifiers are left open. One open fact of the most common types already brings the synthetic attack from about 15\% to 50--75\%, and 27.0\% of the masked persons in the registry have at least one such fact next to them, 9.4\% two or more. The registry counts are lower bounds, and the synthetic attacker works in a closed world with complete profiles (\cref{sec:limitations}), so these numbers indicate which leaks to fix first, not how many real people could be found.

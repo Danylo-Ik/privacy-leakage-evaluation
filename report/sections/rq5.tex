@@ -11,28 +11,32 @@ On real data we cannot attack, so we count. In the 44,758 registry decisions of 
 \begin{table}[t]
 \centering
 \small
-\begin{tabular}{lrrrr}
+\begin{tabular}{lrrrrrr}
 \toprule
-Left visible & Docs & $k{=}1$ (\%) & Median $k$ & $k$ smaller by \\
+ & & & & & \multicolumn{2}{c}{Top-1, $N{=}100$ (\%)} \\
+\cmidrule(lr){6-7}
+Left visible & Docs & $k{=}1$ (\%) & Median $k$ & $k$ smaller by & this type & all masked \\
 \midrule
-event (type and year) & 146 & 3.4 [1--7] & 7 & 151$\times$ \\
-settlement & 93 & 0.0 & 22 & 48$\times$ \\
-occupation & 88 & 0.0 & 53 & 20$\times$ \\
-birth year or age & 97 & 0.0 & 59 & 17$\times$ \\
-oblast & 40 & 0.0 & 154 & 7$\times$ \\
-number of children & 74 & 0.0 & 220 & 5$\times$ \\
-family status & 90 & 0.0 & 416 & 2$\times$ \\
+event (type and year) & 146 & 3.4 [1--7] & 7 & 151$\times$ & 45.9 [38.4--54.1] & 13.7 \\
+settlement & 93 & 0.0 & 22 & 48$\times$ & 75.3 [66.7--83.9] & 16.1 \\
+occupation & 88 & 0.0 & 53 & 20$\times$ & 54.5 [44.3--64.8] & 15.9 \\
+birth year or age & 97 & 0.0 & 59 & 17$\times$ & 46.4 [36.1--56.7] & 11.3 \\
+oblast & 40 & 0.0 & 154 & 7$\times$ & 47.5 [32.5--65.0] & 12.5 \\
+number of children & 74 & 0.0 & 220 & 5$\times$ & 39.2 [28.4--50.0] & 12.2 \\
+family status & 90 & 0.0 & 416 & 2$\times$ & 26.7 [17.8--36.7] & 16.7 \\
 \midrule
-all of them (registry-style) & 146 & 89.0 & 1 & \\
+all of them (registry-style) & 146 & 89.0 & 1 & & 83.6 [77.4--89.7] & 13.7 \\
 \bottomrule
 \end{tabular}
-\caption{QI ablation: every name and quasi-identifier masked except the target's facts of one type. Docs: documents that mention that type. $k$ smaller by: median of $k$ with everything masked divided by $k$ in the condition. Bracket: 95\% bootstrap interval.}
+\caption{QI ablation: every name and quasi-identifier masked except the target's facts of one type. Docs: documents that mention that type. $k$ smaller by: median of $k$ with everything masked divided by $k$ in the condition. All masked: \cond{gold_full} on the same documents. Brackets: 95\% bootstrap intervals.}
 \label{tab:rq5-ablation}
 \end{table}
 
 No single type of fact identifies a person (\cref{tab:rq5-ablation}). Only the event does so at all, in 3.4\% of the documents. Each type narrows the population by a different amount. The event narrows 2,000 people to a median of 7, settlement to 22, occupation and age to 53--59; oblast, number of children and family status leave hundreds of candidates. The order follows how rare a value is: an event with its year is shared by few people, each family status by 9--45\% of the population. The event's lead partly reflects the population's design: 17\% of its people have an event, all targets among them, while in a court decision the case itself is always an event.
 
-Together the same facts identify almost everyone. With all of them visible, as registry-style masking leaves them, 89.0\% of the documents have $k = 1$ and the attacker finds the target first among 100 candidates in 83.6\% [77.4--89.7] (91.1\% and 85.6\% when only direct identifiers are masked). The attacks on the ablation conditions show how much each type adds on its own; \tbd{top-1 per type from GPU round 2}.
+Together the same facts identify almost everyone. With all of them visible, as registry-style masking leaves them, 89.0\% of the documents have $k = 1$ and the attacker finds the target first among 100 candidates in 83.6\% [77.4--89.7] (91.1\% and 85.6\% when only direct identifiers are masked). The attacks show how much each type adds on its own. No type identifies a person by $k$, yet each lifts re-identification well above full masking on the same documents: a settlement alone from 16.1\% to 75.3\%, occupation to 54.5\%, oblast, birth year and the event to 46--48\%, the number of children to 39.2\% and family status, the weakest, from 16.7\% to 26.7\%.
+
+The attack does not follow the order of $k$. The event narrows the population most (median $k = 7$) but gives 45.9\%, while the settlement (median $k = 22$) gives 75.3\%. As with the patronymic in \cref{sec:rq2}, $k$ counts matches among 2,000 people and the attacker chooses among 100 candidates, and the balanced lists are built from people with similar events: within a list the target's event type and year are shared by a median of 4 candidates, the target included, and so is its settlement, which is unique in the list in 20\% of the documents. A single fact becomes dangerous when it separates the target from the people it is likely to be confused with, which $k$ over the whole population does not measure.
 
 \subsection{Real data}
 \begin{table}[t]

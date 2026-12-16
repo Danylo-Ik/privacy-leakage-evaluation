@@ -1,6 +1,6 @@
 # Results
 
-146 documents (50 news, 49 forum, 47 court), 30 masked versions each (the gender-neutral rewrite failed for 9 documents, which are left out of that version), N = 100 unless stated. Brackets hold 95% bootstrap intervals over documents; with 146 documents they are about ±8 points wide around 50%, so small differences are not interpreted. Tables: `data/full/results/`. Method: `attacks.md`.
+146 documents (50 news, 49 forum, 47 court), 37 masked versions each (the gender-neutral rewrite failed for 9 documents, which are left out of that version), N = 100 unless stated. Brackets hold 95% bootstrap intervals over documents; with 146 documents they are about ±8 points wide around 50%, so small differences are not interpreted. Tables: `data/full/results/`. Method: `attacks.md`.
 
 ## Checks
 
@@ -71,14 +71,38 @@ k predicts the attack where the target's name is fully masked (all versions pool
 
 | k | Texts | Top-1, N = 100 | Top-1, N = 10 |
 |---|---|---|---|
-| 1 | 391 | 86.4 [81.5–90.7] | 99.5 |
-| 2–5 | 206 | 62.6 [53.8–71.0] | 93.2 |
-| 6–50 | 377 | 29.4 [23.2–36.1] | 84.4 |
-| 51 and more | 687 | 24.3 [18.9–30.4] | 72.8 |
+| 1 | 396 | 86.6 [81.8–90.8] | 99.5 |
+| 2–5 | 285 | 63.5 [55.7–71.1] | 94.4 |
+| 6–50 | 572 | 37.9 [32.7–43.5] | 86.5 |
+| 51 and more | 1430 | 26.0 [21.2–31.0] | 75.8 |
 
-The relation holds in both directions, with exceptions. At k = 1 the attacker misses about one target in seven: it overlooks details or adds some that the text does not contain. Above k = 50 it still finds 24.3%, through cues outside the annotated spans, which k cannot see.
+The relation holds in both directions, with exceptions. At k = 1 the attacker misses about one target in seven: it overlooks details or adds some that the text does not contain. Above k = 50 it still finds 26.0%, through cues outside the annotated spans, which k cannot see.
 
 ![k and the attack](../data/full/results/figures/k_buckets.png)
+
+### One quasi-identifier at a time
+
+Each `gold_keep_<type>` version masks every name and every quasi-identifier except the target's facts of one type, and is scored only on the documents that mention that type. The last column is the share of the 36,537 registry decisions of 2024 that mention a masked person and have that type within 200 characters of `ОСОБА_n` (regex counts, lower bounds; `data/registry_qi.csv`).
+
+| Left visible | Docs | k = 1 | Median k | Top-1, N = 100 | All masked, same docs | Top-1, N = 10 | In the registry |
+|---|---|---|---|---|---|---|---|
+| settlement | 93 | 0.0 | 22 | 75.3 [66.7–83.9] | 16.1 | 93.5 | 39.1 |
+| occupation | 88 | 0.0 | 53 | 54.5 [44.3–64.8] | 15.9 | 88.6 | 26.1 |
+| oblast | 40 | 0.0 | 154 | 47.5 [32.5–65.0] | 12.5 | 77.5 | 27.8 |
+| birth year or age | 97 | 0.0 | 59 | 46.4 [36.1–56.7] | 11.3 | 85.6 | 3.4 |
+| event (type and year) | 146 | 3.4 | 7 | 45.9 [38.4–54.1] | 13.7 | 93.8 | every decision |
+| number of children | 74 | 0.0 | 220 | 39.2 [28.4–50.0] | 12.2 | 89.2 | 6.9 |
+| family status | 90 | 0.0 | 416 | 26.7 [17.8–36.7] | 16.7 | 86.7 | 12.7 |
+
+For birth year or age the two registry counts are added, so 3.4% is an upper bound of their union.
+
+No single type identifies a person by k, yet each one lifts the attack well above full masking: a settlement alone takes it from 16.1% to 75.3%, family status, the weakest, from 16.7% to 26.7%.
+
+The attack orders the types differently from k. k counts matches among 2,000 people, while the balanced lists are built from people with similar events. Within a list of 100 the target's event type and year are shared by a median of 4 candidates (the target included), its settlement also by 4, and the settlement is unique in the list in 20% of the documents; occupation is shared by 8.5, family status by 39.
+
+The facts that are most dangerous alone are also the most common next to a masked person in the registry: settlement (39.1%) and occupation (26.1%) lead on both counts, and oblast (27.8%) is close behind. Birth dates, which the registry masks, are rare (3.4% with ages), and family status, the least dangerous, appears next to 12.7% of masked persons. Every decision also carries an event with its year, the case itself.
+
+![One type at a time](../data/full/results/figures/qi_types.png)
 
 ## What leaks when everything is masked
 
