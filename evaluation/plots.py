@@ -2,7 +2,8 @@
 
 Usage: python evaluation/plots.py DIR [--results DIR/results] [--out RESULTS/figures]
 
-Reads the CSV files written by score.py and writes PNG and PDF figures plus main_table.md:
+Reads the CSV files written by score.py, DIR/qi_ablation.csv (data_understanding/qi_ablation.py)
+and the registry counts in DIR/../registry_qi.csv (data_understanding/registry_qi.py) and writes PNG and PDF figures plus main_table.md:
 
 - headline_n100, headline_n10   masking recall against re-identification, one point per condition
 - reid                          top-1 per condition with the no-document baseline
@@ -10,6 +11,8 @@ Reads the CSV files written by score.py and writes PNG and PDF figures plus main
 - k_buckets                     top-1 by k where the target's name is fully masked
 - surrogates                    top-1 and gender with placeholders against surrogate names
 - gender                        gender accuracy per condition, and per genre when all is masked
+- qi_types                      top-1 when one quasi-identifier type is left visible, and how often
+                                that type stands next to a masked person in the registry
 - lists                         what the two list designs give away without the document
 
 A figure whose data is missing is skipped with a message. Needs the `evaluation` group.
@@ -23,6 +26,7 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
+import matplotlib.ticker  # noqa: E402
 
 BLUE, ORANGE = "#2a78d6", "#eb6834"
 INK, QUIET, MUTED, GRID, SURFACE = "#0b0b0b", "#52514e", "#8f8d86", "#e4e3dd", "#ffffff"
@@ -40,6 +44,12 @@ NAMES = {"no_document": "no document", "gold_full": "all masked", "gold_di_only"
          "ner13": "NER-UK 13-class", "ner13+llm": "NER-UK 13 + LLM",
          "gold_nominative_only": "only nominative masked",
          "gold_keep_diminutive": "diminutives left", "gold_full_neutral": "all masked, gender-neutral"}
+QI_TYPES = {"event": "event", "settlement": "settlement", "occupation": "occupation",
+            "birth_year": "birth year or age", "oblast": "oblast", "children": "children",
+            "family_status": "family status"}
+REGISTRY_TYPES = {"birth_year": ("birth_year", "age")}  # registry types counted for one synthetic type
+ABLATION = tuple(f"gold_keep_{t}" for t in QI_TYPES)
+NAMES.update({f"gold_keep_{t}": f"only {label} left" for t, label in QI_TYPES.items()})
 NAMES.update({f"{base}_sur_{kind}": f"{NAMES[base]}, surrogates ({kind})"
               for base in SURROGATE_BASES for kind in SURROGATES})
 DROPS = {"gold_full": 0, "gold_drop_p05": 5, "gold_drop_p10": 10, "gold_drop_p20": 20,
@@ -70,9 +80,21 @@ def read(path):
         return [{k: number(v) for k, v in row.items()} for row in csv.DictReader(f)]
 
 
-def load(results):
-    return {name: read(Path(results) / f"{name}.csv")
+def load(results, data_dir=None):
+    data = {name: read(Path(results) / f"{name}.csv")
             for name in ("summary", "reid", "attributes", "gender", "k_buckets")}
+    if data_dir:
+        data["qi_ablation"] = read(Path(data_dir) / "qi_ablation.csv")
+        data["registry"] = read(Path(data_dir).parent / "registry_qi.csv")
+    return data
+
+
+def registry_share(registry, qi_type):
+    """Share of registry decisions with this type next to a masked person; None if not counted.
+    Where two registry types make one synthetic type, the shares are added (an upper bound)."""
+    shares = {r["qi_type"]: r["near_share"] for r in registry}
+    parts = [shares.get(t) for t in REGISTRY_TYPES.get(qi_type, (qi_type,))]
+    return sum(parts) if parts and None not in parts else None
 
 
 def reid(data, design, n):
@@ -88,8 +110,8 @@ def pct(value):
 
 
 def rewritten(condition):
-    """Surrogate names or gender-neutral text: shown in their own figures, not with plain masking."""
-    return condition.endswith(REWRITTEN)
+    """Surrogate names, gender-neutral text or one QI type left: shown in their own figures."""
+    return condition.endswith(REWRITTEN) or condition in ABLATION
 
 
 def color(condition):
@@ -274,7 +296,8 @@ def k_buckets(data):
 def gender(data):
     if not data["gender"]:
         return None
-    order = sorted((r for r in data["gender"] if "_sur_" not in r["condition"]), key=lambda r: r["all"])
+    order = sorted((r for r in data["gender"] if not rewritten(r["condition"])
+                    or r["condition"].endswith("_neutral")), key=lambda r: r["all"])
     full = next((r for r in data["gender"] if r["condition"] == "gold_full"), None)
     majority = next((r["majority"] for r in data["attributes"] if r["attribute"] == "gender"), None)
     fig, axes = plt.subplots(1, 2, figsize=(10, max(2.6, 0.32 * len(order) + 1.3)), width_ratios=(1.4, 1))
@@ -328,6 +351,47 @@ def surrogates(data):
     return fig
 
 
+def qi_types(data):
+    rows = [r for r in data.get("qi_ablation", []) if r.get("top1_100") is not None]
+    if not rows:
+        return None
+    rows = sorted(rows, key=lambda r: -r["top1_100"])
+    fig, (left, right) = plt.subplots(1, 2, figsize=(10, 3.6), width_ratios=(1.2, 1))
+    order = [r["qi_type"] for r in rows]
+    for i, r in enumerate(reversed(rows)):
+        left.plot([pct(r["top1_100_lo"]), pct(r["top1_100_hi"])], [i, i], color=ORANGE, lw=2,
+                  alpha=0.45, zorder=3, solid_capstyle="round")
+        dot(left, pct(r["top1_100"]), i, ORANGE)
+        left.plot([pct(r["top1_100_full"])], [i], "|", ms=11, mew=2, color=QUIET, zorder=4)
+        left.text(103, i, f"{pct(r['top1_100']):.0f}%", va="center", ha="left", fontsize=8)
+    left.set_yticks(range(len(order)), [f"{QI_TYPES.get(t, t)} ({int(r['docs'])})"
+                                        for t, r in zip(reversed(order), reversed(rows))])
+    left.set_ylim(-0.6, len(order) - 0.4)
+    left.grid(axis="y", visible=False)
+    percent_axis(left, "x")
+    left.set_xlabel("Target ranked first, N = 100 (95% interval)")
+    left.set_title("Only one type left visible")
+    left.plot([], [], "|", ms=11, mew=2, color=QUIET, label="all masked, same documents")
+    left.legend(fontsize=8, loc="lower right")
+    points = [(registry_share(data.get("registry", []), r["qi_type"]), pct(r["top1_100"]), r["qi_type"])
+              for r in rows]
+    points = [(pct(x), y, t) for x, y, t in points if x is not None]
+    if points:
+        for x, y, t in points:
+            dot(right, x, y, BLUE)
+            right.annotate(QI_TYPES.get(t, t), (x, y), (5, 3), textcoords="offset points", fontsize=7.5,
+                           color=QUIET)
+        right.set_xlim(0, max(x for x, _, _ in points) * 1.25 + 2)
+        right.xaxis.set_major_formatter(matplotlib.ticker.PercentFormatter(decimals=0))
+        percent_axis(right, label="Target ranked first, N = 100")
+        right.set_xlabel("Registry decisions with it next to ОСОБА_n")
+        right.set_title("Risk against frequency in the registry")
+    else:
+        right.set_visible(False)
+    fig.tight_layout()
+    return fig
+
+
 def lists(data):
     cells = [(design, n, reid(data, design, n).get("no_document")) for n in (10, 100)
              for design in ("random", "balanced")]
@@ -377,7 +441,7 @@ def main_table(data):
 
 FIGURES = {"headline_n100": lambda d: headline(d, 100), "headline_n10": lambda d: headline(d, 10),
            "reid": reid_figure, "dropout": dropout, "k_buckets": k_buckets, "surrogates": surrogates,
-           "gender": gender,
+           "gender": gender, "qi_types": qi_types,
            "lists": lists}
 
 
@@ -389,7 +453,7 @@ def main(argv=None):
     args = ap.parse_args(argv)
     results = args.results or args.data_dir / "results"
     out = args.out or results / "figures"
-    data = load(results)
+    data = load(results, args.data_dir)
     if not data["summary"]:
         sys.exit(f"No results in {results}; run score.py first.")
     out.mkdir(parents=True, exist_ok=True)

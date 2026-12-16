@@ -34,8 +34,12 @@ def data():
                                   for s in ("", "_low", "_high")}} for c in CONDITIONS]
     buckets = [{"n": n, "k": k, "rows": 40.0, "docs": 20.0, "top1": 0.5, "low": 0.4, "high": 0.6}
                for n in (10, 100) for k in (1.0, "2-5", "6-50", "51+")]
+    ablation = [{"qi_type": t, "docs": 40, "top1_100": 0.1 * i, "top1_100_lo": 0.0, "top1_100_hi": 0.1 * i + 0.1,
+                 "top1_100_full": 0.05} for i, t in enumerate(pl.QI_TYPES)]
+    registry = [{"qi_type": t, "near_share": 0.05} for t in ("settlement", "oblast", "occupation", "age")]
     return {"summary": summary, "reid": reid, "gender": gender, "k_buckets": buckets,
-            "attributes": [{"condition": "gold_full", "attribute": "gender", "majority": 0.52}]}
+            "attributes": [{"condition": "gold_full", "attribute": "gender", "majority": 0.52}],
+            "qi_ablation": ablation, "registry": registry}
 
 
 def test_every_figure_is_drawn(data):
@@ -62,6 +66,21 @@ def test_rewritten_text_gets_its_own_figure(data):
     fig = pl.surrogates(data)
     assert [t.get_text() for t in fig.axes[0].get_yticklabels()][-1] == "all masked"
     assert len(fig.axes[0].get_yticks()) == len(pl.SURROGATE_BASES)
+    pl.plt.close("all")
+
+
+def test_registry_share_adds_parts_and_needs_all_of_them():
+    registry = [{"qi_type": "birth_year", "near_share": 0.026}, {"qi_type": "age", "near_share": 0.008},
+                {"qi_type": "oblast", "near_share": 0.278}]
+    assert pl.registry_share(registry, "oblast") == 0.278
+    assert abs(pl.registry_share(registry, "birth_year") - 0.034) < 1e-9
+    assert pl.registry_share(registry, "event") is None
+    assert pl.registry_share(registry[:1], "birth_year") is None
+
+
+def test_ablation_is_kept_out_of_the_plain_figures(data):
+    assert pl.rewritten("gold_keep_event") and not pl.rewritten("gold_keep_patronymic")
+    assert pl.qi_types({**data, "qi_ablation": []}) is None
     pl.plt.close("all")
 
 
