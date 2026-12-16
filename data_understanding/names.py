@@ -1,12 +1,4 @@
-"""Inflected forms of Ukrainian personal names.
-
-    forms("Тарас", "Петрович", "Ковальчинський", "M", "skyi")
-returns every surface the checker should look for: each name part in all 7 cases,
-diminutives, full names in both orders, initials, and Russian spellings.
-
-Rules are written by hand. pymorphy3 was tried on made-up surnames and picked the
-invariant feminine reading for -чук/-енко, so it is not used here.
-"""
+"""Ukrainian name forms: all cases, diminutives, initials and Russian spellings."""
 import sys
 from pathlib import Path
 
@@ -16,7 +8,6 @@ from population import DIMINUTIVES, FEMALE, MALE, surname_type
 CASES = ["nom", "gen", "dat", "acc", "ins", "loc", "voc"]
 SOFTEN = {"к": "ц", "г": "з", "х": "с"}
 
-# old records and forum posts sometimes use the russian spelling.
 RUSSIAN_FIRST = {
     "Андрій": "Андрей", "Олександр": "Александр", "Тарас": "Тарас", "Іван": "Иван",
     "Петро": "Петр", "Микола": "Николай", "Василь": "Василий", "Олег": "Олег",
@@ -56,7 +47,7 @@ FATHER = {forms[i]: name for name, forms in MALE.items() for i in (0, 1)}
 
 
 def noun(word, gender):
-    """Case forms of a name that declines like a noun. Returns {case: [forms]}."""
+    """Case forms of a name that declines like a noun."""
     w = word
     if w == "Любов":
         return {"nom": [w], "gen": ["Любові"], "dat": ["Любові"], "acc": [w],
@@ -106,7 +97,7 @@ def noun(word, gender):
 
 
 def adjective(word, gender):
-    """Case forms of an adjective-type surname (-ський, -ий and their feminine -а)."""
+    """Case forms of a surname that declines like an adjective."""
     if gender == "F":
         s = word[:-1]
         return {"nom": [word], "gen": [s + "ої"], "dat": [s + "ій"], "acc": [s + "у"],
@@ -117,6 +108,7 @@ def adjective(word, gender):
 
 
 def surname_cases(surname, gender, stype=None):
+    """Case forms of a surname."""
     stype = stype or surname_type(surname)
     if stype in ("skyi", "adj"):
         return adjective(surname, gender)
@@ -126,7 +118,7 @@ def surname_cases(surname, gender, stype=None):
 
 
 def name_forms(first, patronymic, surname, gender, stype=None):
-    """{(name_part, case): [forms]} for one person."""
+    """All case forms of one person's name parts."""
     out = {}
     for part, cases in [("first", noun(first, gender)),
                         ("patronymic", noun(patronymic, gender)),
@@ -140,12 +132,13 @@ def name_forms(first, patronymic, surname, gender, stype=None):
 
 
 def initials(first, patronymic):
+    """Initials written with and without a space."""
     a, b = first[0], patronymic[0]
     return {f"{a}. {b}.", f"{a}.{b}."}
 
 
 def forms(first, patronymic, surname, gender, stype=None):
-    """Every surface form worth searching for."""
+    """Every form of a person's name worth searching for."""
     table = name_forms(first, patronymic, surname, gender, stype)
     result = {w for words in table.values() for w in words}
     for case in CASES:
@@ -173,6 +166,7 @@ def forms(first, patronymic, surname, gender, stype=None):
 
 
 def guess_gender(first=None, patronymic=None, surname=None):
+    """Guess gender from a first name."""
     if patronymic:
         return "M" if patronymic.endswith("ич") else "F"
     if first in MALE:
@@ -185,8 +179,7 @@ def guess_gender(first=None, patronymic=None, surname=None):
 
 
 def side_forms(full_name, gender=None):
-    """Forms for a side character given as written in nominative, e.g. "Петренко Н. В."
-    or "Остап Романович Вигаданий". Initials are kept as they are."""
+    """Name forms of a side character."""
     words = [w for w in full_name.split() if not w.endswith(".")]
     patronymic = next((w for w in words if w.endswith(("ович", "йович", "івна", "ївна"))), None)
     first = next((w for w in words if w in MALE or w in FEMALE), None)

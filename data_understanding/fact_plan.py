@@ -1,12 +1,5 @@
-"""Fact plans: what each generated document must say about its target.
-
-Usage: python data_understanding/fact_plan.py [DIR] [PER_GENRE]
-Reads DIR/population.csv and DIR/targets.csv, writes DIR/fact_plans.jsonl.
-With PER_GENRE, only the first N targets of each genre are planned.
-
-Each plan lists the facts to reveal (with the attr they reveal and how to tag them),
-the name forms that must appear, side characters, and other identifiers.
-"""
+"""Plan each document before it is written: facts, name forms, side characters, identifiers.
+Usage: python data_understanding/fact_plan.py [DIR] [N per genre]"""
 import csv
 import json
 import random
@@ -64,10 +57,12 @@ TRANSLIT = dict(zip("абвгґдеєжзиіїйклмнопрстуфхцчш�
 
 
 def translit(word):
+    """Write a Ukrainian word in Latin letters."""
     return "".join(TRANSLIT.get(c, c) for c in word.lower())
 
 
 def years_word(n):
+    """Pick the right form of «рік» for a number."""
     if n % 10 == 1 and n % 100 != 11:
         return "рік"
     if n % 10 in (2, 3, 4) and n % 100 not in (12, 13, 14):
@@ -76,11 +71,13 @@ def years_word(n):
 
 
 def fact(attr, category, text, value, id_type="QI", exact=False):
+    """Build one fact entry."""
     return {"attr": attr, "category": category, "id_type": id_type, "text": text,
             "value": value, "exact": exact}
 
 
 def make_fact(attr, p, genre, doc_year, rng):
+    """Make a fact of one type about a person."""
     f = p["gender"] == "F"
     age = doc_year - int(p["birth_year"])
     if attr == "birth_year":
@@ -118,14 +115,14 @@ def make_fact(attr, p, genre, doc_year, rng):
 
 
 def event_facts(p, event_year):
+    """Make the facts about the person's event and its year."""
     kind = p["event"].rsplit("_", 1)[0]
     return [fact("event", "MISC", EVENT_TEXT[kind], kind),
             fact("event", "DATETIME", f"у {event_year} році", event_year)]
 
 
 def unambiguous_oblique(table):
-    """(part, case) pairs whose form belongs to that case only.
-    """
+    """Find name forms that can only be read as one oblique case."""
     out = []
     for part in ("first", "surname"):
         for case in OBLIQUE:
@@ -137,7 +134,7 @@ def unambiguous_oblique(table):
 
 
 def required_names(p, genre, rng):
-    """Name forms the document must contain. At least one is in an oblique case."""
+    """Choose the name forms the document must contain."""
     table = names.name_forms(p["first_name"], p["patronymic"], p["surname"], p["gender"],
                              p["surname_type"])
     gen_name = " ".join(table[(part, "gen")][0] for part in ("surname", "first", "patronymic"))
@@ -167,6 +164,7 @@ SIDE_ROLES = {
 
 
 def side_characters(p, genre, gen, rng):
+    """Invent the other people in the document."""
     people = []
     roles = list(SIDE_ROLES[genre])
     if genre == "court" and p["event"].startswith("court_loan_claim"):
@@ -191,6 +189,7 @@ def side_characters(p, genre, gen, rng):
 
 
 def other_identifiers(p, genre, rng, case_year):
+    """Make case numbers, tax numbers and employers for the document."""
     ids = []
     if genre == "court":
         ids.append({"kind": "case_number", "category": "CODE", "owner": None,
@@ -214,6 +213,7 @@ def other_identifiers(p, genre, rng, case_year):
 
 
 def make_plan(doc_id, p, target, gen, rng):
+    """Make the plan for one document."""
     genre = target["genre"]
     event_year = int(target["event"].rsplit("_", 1)[1])
     doc_year = event_year + (0 if genre == "forum" else rng.randint(0, 1))
@@ -240,6 +240,7 @@ def make_plan(doc_id, p, target, gen, rng):
 
 
 def make_plans(population, targets, per_genre=None, seed=SEED):
+    """Make plans for every target."""
     rng = random.Random(seed)
     gen = Generator(seed)
     gen.used_names |= {(p["first_name"], p["patronymic"], p["surname"]) for p in population}
@@ -254,6 +255,7 @@ def make_plans(population, targets, per_genre=None, seed=SEED):
 
 
 def read_csv(path):
+    """Read a CSV file into a list of rows."""
     with open(path, encoding="utf-8") as f:
         return list(csv.DictReader(f))
 

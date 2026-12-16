@@ -13,6 +13,7 @@ Reads DATA_DIR/gold_docs.jsonl and writes every condition to DATA_DIR/masked_doc
   number u per (doc, seed) and is dropped when u < p, so the dropped sets are nested:
   p05 ⊂ p10 ⊂ p20 ⊂ p40. With --seeds N > 1, extra runs are named gold_drop_p05_s1...
 - gold_keep_patronymic: everything masked except the target's patronymic.
+- gold_keep_<type> (RQ5): everything masked except the target's facts of one quasi-identifier type.
 - gold_nominative_only: names are masked only in the nominative; every oblique-case
   name span of every person (gen, dat, acc, ins, loc, voc) is left open. This is a
   gazetteer or NER model that only knows dictionary forms (RQ3). Initials and other
@@ -72,6 +73,17 @@ def keep_diminutive(doc):
             if not (s["category"] == "PERSON" and s["name_part"] == "diminutive")]
 
 
+QI_TYPES = ("occupation", "event", "settlement", "oblast", "birth_year", "family_status",
+            "children")
+
+
+def keep_qi(doc, attr):
+    """Mask everything except the target's facts of one type."""
+    target = doc["target_entity_id"]
+    return [s for s in doc["spans"]
+            if not (s["attr"] == attr and s.get("owner") == target)]
+
+
 def all_conditions(doc, seeds=1):
     """{condition name: spans to mask} for one gold doc."""
     out = st.gold_conditions(doc)
@@ -82,6 +94,8 @@ def all_conditions(doc, seeds=1):
     out["gold_keep_patronymic"] = keep_patronymic(doc)
     out["gold_nominative_only"] = nominative_only(doc)
     out["gold_keep_diminutive"] = keep_diminutive(doc)
+    for attr in QI_TYPES:
+        out[f"gold_keep_{attr}"] = keep_qi(doc, attr)
     return out
 
 

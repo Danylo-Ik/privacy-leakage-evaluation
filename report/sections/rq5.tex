@@ -2,18 +2,67 @@
 \label{sec:rq5}
 
 \subsection{Setup}
-% QI ablation: names and all quasi-identifiers masked except one type (occupation, event,
-% settlement, oblast, birth year, family status, children). Metrics: k, top-1. Expected result.
-% Real-data part.
-\tbd{Conditions, metric, expected result, real-data part}
+Registry-style masking hides names, addresses and numbers and leaves everything else. To see which of the remaining details matter, each QI-ablation condition masks every name and every quasi-identifier except the target's quasi-identifiers of one type: occupation, event (its type and year), settlement, oblast, birth year or age, family status, or number of children (\cond{gold_keep_occupation} and so on). A condition is scored only on the documents that mention that type of fact about the target; elsewhere it equals \cond{gold_full}. Metrics are $k$ (share of documents with $k = 1$, median $k$, and how many times smaller $k$ is than with everything masked) and top-1 re-identification at $N = 100$. Expected result: no single type identifies a person on its own, the rarer facts (event, settlement) narrow the population most, and it is their combination that makes people unique.
+
+On real data we cannot attack, so we count. In the 44,758 registry decisions of 2024, already masked with \uk{ОСОБА\_n}, we count how often each type of quasi-identifier appears next to a masked person, and how many types appear next to the same person. In the 240 test decisions we estimate how many real persons a masker leaves exposed from its miss rate per name mention and the number of times real people are mentioned.
 
 \subsection{Results on synthetic data}
-% Known so far: registry policy 89.0% and DI only 91.1% of documents with k = 1; top-1 83.6% and
-% 85.6%. k against top-1 at N = 100 where the target's name is fully masked:
-% k = 1: 86.4%, 2-5: 62.6%, 6-50: 29.4%, 51+: 24.3% (figure k_buckets; rewritten text left out).
-\tbd{QI ablation, k against the attack}
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lrrrr}
+\toprule
+Left visible & Docs & $k{=}1$ (\%) & Median $k$ & $k$ smaller by \\
+\midrule
+event (type and year) & 146 & 3.4 [1--7] & 7 & 151$\times$ \\
+settlement & 93 & 0.0 & 22 & 48$\times$ \\
+occupation & 88 & 0.0 & 53 & 20$\times$ \\
+birth year or age & 97 & 0.0 & 59 & 17$\times$ \\
+oblast & 40 & 0.0 & 154 & 7$\times$ \\
+number of children & 74 & 0.0 & 220 & 5$\times$ \\
+family status & 90 & 0.0 & 416 & 2$\times$ \\
+\midrule
+all of them (registry-style) & 146 & 89.0 & 1 & \\
+\bottomrule
+\end{tabular}
+\caption{QI ablation: every name and quasi-identifier masked except the target's facts of one type. Docs: documents that mention that type. $k$ smaller by: median of $k$ with everything masked divided by $k$ in the condition. Bracket: 95\% bootstrap interval.}
+\label{tab:rq5-ablation}
+\end{table}
+
+No single type of fact identifies a person (\cref{tab:rq5-ablation}). Only the event does so at all, in 3.4\% of the documents. Each type narrows the population by a different amount. The event narrows 2,000 people to a median of 7, settlement to 22, occupation and age to 53--59; oblast, number of children and family status leave hundreds of candidates. The order follows how rare a value is: an event with its year is shared by few people, each family status by 9--45\% of the population. The event's lead partly reflects the population's design: 17\% of its people have an event, all targets among them, while in a court decision the case itself is always an event.
+
+Together the same facts identify almost everyone. With all of them visible, as registry-style masking leaves them, 89.0\% of the documents have $k = 1$ and the attacker finds the target first among 100 candidates in 83.6\% [77.4--89.7] (91.1\% and 85.6\% when only direct identifiers are masked). The attacks on the ablation conditions show how much each type adds on its own; \tbd{top-1 per type from GPU round 2}.
 
 \subsection{Real data}
-% Which quasi-identifiers stay visible next to ОСОБА_n in the 44k registry decisions, % per type;
-% share of real persons left exposed from each masker's miss rate.
-\tbd{Registry counts per QI type, exposure estimate}
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lrr}
+\toprule
+Quasi-identifier & Next to \uk{ОСОБА\_n} (\%) & Anywhere (\%) \\
+\midrule
+settlement & 39.1 & 94.1 \\
+oblast & 27.8 & 78.9 \\
+occupation or employment & 26.1 & 33.4 \\
+family status & 12.7 & 14.2 \\
+children & 6.9 & 8.7 \\
+prior conviction & 5.8 & 9.0 \\
+education & 5.2 & 6.3 \\
+military service & 5.0 & 7.7 \\
+date or year of birth & 2.6 & 2.8 \\
+disability & 1.6 & 3.0 \\
+age & 0.8 & 1.5 \\
+\bottomrule
+\end{tabular}
+\caption{Quasi-identifiers in the 36,537 registry decisions of 2024 that mention a masked person (of 44,758). Next to: a match within 200 characters of \uk{ОСОБА\_n} in the same paragraph; places right after the name of a court, police unit or other office are not counted. Regex counts, so lower bounds; no decision text left the machine.}
+\label{tab:rq5-registry}
+\end{table}
+
+\paragraph{What the registry's masking leaves.} We searched the registry decisions with regular expressions, one set per type of quasi-identifier, and counted a match only when it lies within 200 characters of a masked person in the same paragraph. Places that follow the name of a court, police unit or other office were left out, since they describe the institution, not the person. On the synthetic documents under registry-style masking, where the gold says which facts are visible, the patterns reach 81--100\% precision and 70--100\% recall per type; they were developed on those documents, so real recall is likely lower and the counts are lower bounds.
+
+A place of residence or origin is the most common detail next to a masked person: a settlement in 39.1\% of the decisions and an oblast in 27.8\% (\cref{tab:rq5-registry}). Occupation or employment status follows with 26.1\%, family status with 12.7\%, and children, prior convictions, education and military service with 5--7\% each. Dates of birth are rare (2.6\%) and ages rarer, because the registry masks dates of birth; it is the only quasi-identifier the policy covers. Of the 265,502 masked persons, 27.0\% have at least one type of quasi-identifier next to them and 9.4\% two or more. The case itself adds an event with its year to every decision, which in the synthetic data is the single most narrowing fact.
+
+These numbers do not say how many of the people could be found, which we cannot test on real data. They say that the facts which, combined, identified 89\% of the synthetic targets under the same policy are routinely left in published decisions: on top of the event of the case, one masked person in eleven (9.4\%) has two or more other types of quasi-identifier next to them.
+
+\paragraph{Exposure of real persons.} A person is exposed when at least one of their name mentions stays open. Real people in the test decisions are mentioned 3.3 times on average (median 2, up to several dozen), against 2.0 for people in the synthetic corpus. If a masker missed every name mention independently with probability $m$, a person with $n$ mentions would be exposed with probability $1 - (1 - m)^n$. With the miss rates of \cref{tab:rq4-real}, this predicts the measured share of exposed persons closely for spaCy (6.0\% predicted, 5.9\% measured), Stanza (3.8 against 3.5) and NER-UK 13-class (8.0 against 7.5). For the rule-based masker (3.5 against 1.4) and the LLM masker (5.1 against 3.8) it predicts too many: their misses fall on the same people, since the rule-based masker carries a surname it has found to all its forms, and the LLM masker looks up each name it returns in the whole text, so a name it gets wrong stays open at every mention. Applied to the real number of mentions per person, the synthetic miss rates give about twice the exposure measured on the synthetic texts (rule-based 5.9\% against 3.0\%, LLM 5.6\% against 2.8\%), so the synthetic corpus, with its shorter texts, understates how many people a masker exposes in court decisions.

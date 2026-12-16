@@ -114,3 +114,34 @@ def test_keep_diminutive_leaves_only_diminutives(seed):
         assert holes == {(s["start"], s["end"]) for s in d["spans"]
                          if s["category"] == "PERSON" and s["name_part"] == "diminutive"}
     assert any(unmasked(d, cd.keep_diminutive(d)) for d in gold)
+
+
+def test_qi_ablation_leaves_one_type_of_the_target(seed):
+    pop, gold, masked = seed
+    rows = {(r["doc_id"], r["system_or_condition"]): r for r in masked}
+    k = {(x["doc_id"], x["system_or_condition"]): x for x in uq.score(pop, gold, masked)}
+    seen = set()
+    for d in gold:
+        for attr in cd.QI_TYPES:
+            open_spans = unmasked(d, cd.keep_qi(d, attr))
+            expected = {(s["start"], s["end"]) for s in d["spans"]
+                        if s["attr"] == attr and s.get("owner") == d["target_entity_id"]}
+            assert open_spans == expected
+            assert rows[(d["doc_id"], f"gold_keep_{attr}")]["n_unmasked_gold"] == len(expected)
+            exposed = set(k[(d["doc_id"], f"gold_keep_{attr}")]["exposed"]) - {"gender"}
+            assert not any(c in exposed for c in ("surname", "first_name", "patronymic"))
+            if expected:
+                seen.add(attr)
+    assert len(seen) >= 3
+
+
+def test_qi_ablation_analysis(seed):
+    import qi_ablation as qa
+    pop, gold, masked = seed
+    ranks = {(d["doc_id"], c): {"100": 1, "10": 1} for d in gold
+             for c in ["gold_full"] + [f"gold_keep_{t}" for t in cd.QI_TYPES]}
+    rows = qa.analyse(gold, pop, masked, ranks)
+    assert rows and all(r["docs"] == sum(qa.has_type(d, r["qi_type"]) for d in gold) for r in rows)
+    assert all(r["k_shrink"] >= 1 and r["top1_100"] == 1.0 for r in rows)
+    assert [r["median_k"] for r in rows] == sorted(r["median_k"] for r in rows)
+    assert qa.QI_TYPES == cd.QI_TYPES

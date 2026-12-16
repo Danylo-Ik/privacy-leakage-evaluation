@@ -1,7 +1,5 @@
-"""k-anonymity: number of people matching what a masked doc still exposes.
-
-Usage: python data_understanding/uniqueness.py [DATA_DIR]
-"""
+"""k-anonymity: how many people match what a masked document still shows.
+Usage: python data_understanding/uniqueness.py [DIR]"""
 import statistics
 import sys
 from pathlib import Path
@@ -12,19 +10,18 @@ from seed_tools import SEED_DIR, load_population, read_jsonl  # noqa: E402
 NAME_COL = {"first": "first_name", "diminutive": "first_name",
             "surname": "surname", "patronymic": "patronymic"}
 IMPLIES = {"settlement": {"oblast", "settlement_type"}}
-# The population stores an event as `<type>_<year>`; a document shows the type and the year in
-# separate spans, so each counts only when its own span is visible.
 EVENT_PART = {"MISC": "event_type", "DATETIME": "event_year"}
 
 
 def exposed_spans(gold_doc, masked_row):
+    """Gold spans that no mask touches."""
     cov = [(m["start"], m["end"]) for m in masked_row["masked_spans"]]
     return [s for s in gold_doc["spans"]
             if not any(a < s["end"] and s["start"] < b for a, b in cov)]
 
 
 def exposed_constraints(gold_doc, masked_row, gender_always=True):
-    """Return {column: tolerance} for the target."""
+    """What the masked document still shows about the target."""
     target = gold_doc["target_entity_id"]
     cons = {"gender": 0} if gender_always else {}
     for s in exposed_spans(gold_doc, masked_row):
@@ -46,6 +43,7 @@ def exposed_constraints(gold_doc, masked_row, gender_always=True):
 
 
 def _match(p, t, col, tol):
+    """Check that a person matches one shown fact."""
     if col == "initials":
         return (p["first_name"][:1], p["patronymic"][:1]) == (t["first_name"][:1], t["patronymic"][:1])
     if col == "birth_year":
@@ -56,6 +54,7 @@ def _match(p, t, col, tol):
 
 
 def event_part(person, col):
+    """Get the event type or year of a person."""
     if not person["event"]:
         return None
     kind, year = person["event"].rsplit("_", 1)
@@ -63,11 +62,12 @@ def event_part(person, col):
 
 
 def k_value(target_row, population, cons):
+    """Count the people who match everything shown."""
     return sum(all(_match(p, target_row, c, tol) for c, tol in cons.items()) for p in population)
 
 
 def score(population, gold_docs, masked_rows, gender_always=True):
-    """k and exposed columns per (doc, condition)."""
+    """k for every masked document."""
     gold = {d["doc_id"]: d for d in gold_docs}
     by_id = {p["person_id"]: p for p in population}
     out = []
@@ -81,6 +81,7 @@ def score(population, gold_docs, masked_rows, gender_always=True):
 
 
 def summarize(rows):
+    """Share with k = 1 and median k per condition."""
     by_cond = {}
     for r in rows:
         by_cond.setdefault(r["system_or_condition"], []).append(r["k"])

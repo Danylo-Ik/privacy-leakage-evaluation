@@ -1,0 +1,17 @@
+qi_type,decisions,near_person,near_share,anywhere_share
+settlement,36537,14303,0.3915,0.9408
+oblast,36537,10161,0.2781,0.7889
+occupation,36537,9526,0.2607,0.334
+family_status,36537,4654,0.1274,0.1417
+children,36537,2536,0.0694,0.0873
+prior_conviction,36537,2103,0.0576,0.0897
+education,36537,1908,0.0522,0.0629
+military,36537,1841,0.0504,0.0774
+birth_year,36537,957,0.0262,0.0281
+disability,36537,580,0.0159,0.0301
+age,36537,278,0.0076,0.0145
+types_per_person_0,265502,193832,0.7301,
+types_per_person_1,265502,46797,0.1763,
+types_per_person_2,265502,15342,0.0578,
+types_per_person_3,265502,5050,0.019,
+types_per_person_4+,265502,4481,0.0169,
