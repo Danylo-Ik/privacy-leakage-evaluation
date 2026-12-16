@@ -59,21 +59,27 @@ def compare(main, other):
 
 
 def figure(rows, rho, n, labels):
+    """One row per condition, sorted by the main attacker: a filled dot for it, a ring for the other."""
     import plots as pl
-    fig, ax = pl.plt.subplots(figsize=(5.4, 5.0))
-    ax.plot([0, 100], [0, 100], color=pl.GRID, lw=1.2, zorder=1)
-    for r in rows:
-        x, y = 100 * r["main"], 100 * r["other"]
-        c = pl.color(r["condition"])
-        ax.plot([100 * r["main_low"], 100 * r["main_high"]], [y, y], color=c, lw=1.5, alpha=0.35)
-        ax.plot([x, x], [100 * r["other_low"], 100 * r["other_high"]], color=c, lw=1.5, alpha=0.35)
-        pl.dot(ax, x, y, c)
-        ax.annotate(pl.name(r["condition"]), (x, y), (4, -9), textcoords="offset points", fontsize=6.5,
-                    color=pl.QUIET)
-    pl.percent_axis(ax, "x", f"{labels[0]}, top-1 N = {n}")
-    pl.percent_axis(ax, "y", f"{labels[1]}, top-1 N = {n}")
-    ax.set_title(f"Two attackers, one ordering (Spearman {rho:.2f})" if rho is not None else "Two attackers")
-    pl.kind_legend(ax, loc="upper left")
+    rows = sorted(rows, key=lambda r: r["main"])
+    fig, ax = pl.plt.subplots(figsize=(7.2, 0.3 * len(rows) + 1.4))
+    for i, r in enumerate(rows):
+        y = len(rows) - 1 - i
+        a, b = 100 * r["main"], 100 * r["other"]
+        ax.plot([a, b], [y, y], color=pl.LEADER, lw=2, solid_capstyle="round", zorder=2)
+        ax.plot([b], [y], "o", ms=7.5, mfc=pl.SURFACE, mec=pl.BLUE, mew=1.8, zorder=3)
+        pl.dot(ax, a, y, pl.BLUE)
+    ax.set_yticks(range(len(rows)), [pl.name(r["condition"]) for r in reversed(rows)])
+    ax.set_ylim(-0.6, len(rows) - 0.4)
+    ax.grid(axis="y", visible=False)
+    pl.percent_axis(ax, "x", f"Target ranked first, N = {n}")
+    handles = [pl.plt.Line2D([], [], marker="o", ls="", ms=7, color=pl.BLUE, mec=pl.SURFACE, label=labels[0]),
+               pl.plt.Line2D([], [], marker="o", ls="", ms=7, mfc=pl.SURFACE, mec=pl.BLUE, mew=1.8,
+                             label=labels[1])]
+    ax.legend(handles=handles, fontsize=8, loc="lower left", bbox_to_anchor=(0.0, 1.0), ncols=2)
+    title = "Two attackers, one ordering"
+    fig.suptitle(f"{title} (Spearman {rho:.2f})" if rho is not None else title, x=0.01, ha="left",
+                 fontsize=11, fontweight="bold")
     fig.tight_layout()
     return fig
 

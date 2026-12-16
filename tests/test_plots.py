@@ -84,6 +84,17 @@ def test_ablation_is_kept_out_of_the_plain_figures(data):
     pl.plt.close("all")
 
 
+def test_headline_marks_the_second_attacker_only_where_it_ran(data):
+    second = [{**r, "top1": 0.3} for r in data["reid"] if r["condition"] in ("rule", "gold_full")]
+    rings = lambda fig: sum(1 for line in fig.axes[0].lines if line.get_markerfacecolor() == pl.SURFACE
+                            and line.get_marker() == "o")
+    assert rings(pl.recall_gap(data)) == 0
+    assert rings(pl.recall_gap({**data, "reid_second": second})) == 2
+    labels = [t.get_text() for t in pl.recall_gap(data).axes[0].get_yticklabels()]
+    assert labels[-3:] == [pl.name(c) for c in pl.HEADLINE_REFERENCES]
+    pl.plt.close("all")
+
+
 def test_every_condition_has_a_name():
     from run_attacks import load
     for cond in load(ROOT / "data" / "sample")["conditions"] + ["unmasked", "no_document"]:

@@ -37,7 +37,9 @@ Name mentions, persons and QI are recall by the open-mention rule. Persons count
 
 All values are percentages. Versions with surrogate names and the gender-neutral rewrite are in their own section below. For k, an event's type and its year count separately, each only when its own span is visible.
 
-![Recall against re-identification](../data/full/results/figures/headline_n100.png)
+![What recall promises and who stays hidden](../data/full/results/figures/headline.png)
+
+The same data as a scatter, with every version: `figures/headline_n100.png`.
 
 ## RQ1: does recall hide person-level failure?
 

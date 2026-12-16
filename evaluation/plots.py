@@ -5,6 +5,7 @@ Usage: python evaluation/plots.py DIR [--results DIR/results] [--out RESULTS/fig
 Reads the CSV files written by score.py, DIR/qi_ablation.csv (data_understanding/qi_ablation.py)
 and the registry counts in DIR/../registry_qi.csv (data_understanding/registry_qi.py) and writes PNG and PDF figures plus main_table.md:
 
+- headline                      per masker: name mentions masked against targets not found, both attackers
 - headline_n100, headline_n10   masking recall against re-identification, one point per condition
 - reid                          top-1 per condition with the no-document baseline
 - dropout                       top-1 and k = 1 against the share of mentions left open
@@ -86,6 +87,7 @@ def load(results, data_dir=None):
     if data_dir:
         data["qi_ablation"] = read(Path(data_dir) / "qi_ablation.csv")
         data["registry"] = read(Path(data_dir).parent / "registry_qi.csv")
+        data["reid_second"] = read(Path(data_dir) / "results_llama" / "reid.csv")
     return data
 
 
@@ -145,6 +147,22 @@ def spread(values, gap, low, high):
     return out
 
 
+def label_free(ax, points, fontsize=6.5):
+    """Name each point next to it, trying four sides and keeping the first that clears the
+    labels already placed. Points are (x, y, text) in data units of a 0-100 by 0-100 plot."""
+    placed = [(x - 1.2, y - 1.2, x + 1.2, y + 1.2) for x, y, _ in points]  # keep labels off the dots
+    for x, y, text in sorted(points, key=lambda p: (-p[1], p[0])):
+        w, h = 1.3 * len(text) * fontsize / 6.5, 3.0
+        for dx, dy, ha in ((2.2, 0, "left"), (-2.2, 0, "right"), (1.5, -3.4, "left"), (1.5, 3.4, "left"),
+                           (-1.5, -3.4, "right"), (-1.5, 3.4, "right")):
+            x0 = x + dx if ha == "left" else x + dx - w
+            box = (x0, y + dy - h / 2, x0 + w, y + dy + h / 2)
+            if all(box[2] < b[0] or box[0] > b[2] or box[3] < b[1] or box[1] > b[3] for b in placed):
+                break
+        placed.append(box)
+        ax.text(x + dx, y + dy, text, ha=ha, va="center", fontsize=fontsize, color=QUIET, zorder=5)
+
+
 def label_points(ax, points, xmin, xmax):
     """Names in a column at the left of the points, tied to them by thin lines."""
     points = sorted(points, key=lambda p: p[1])
@@ -179,6 +197,62 @@ def kind_legend(ax, **kw):
 
 
 # ---------- figures ----------
+
+HEADLINE_REFERENCES = ("gold_di_only", "gold_edrsr_policy", "gold_full")
+SECOND_ATTACKER = "Llama 3.3 70B"
+
+
+def recall_gap(data):
+    """What recall promises against who stays hidden: one row per masker and reference."""
+    rows, summary = reid(data, "balanced", 100), {r["condition"]: r for r in data["summary"]}
+    second = {r["condition"]: r for r in data.get("reid_second", [])
+              if (r["design"], r["n"]) == ("balanced", 100)}
+    systems = sorted((c for c in SYSTEMS if c in rows and c in summary), key=lambda c: rows[c]["top1"])
+    refs = [c for c in HEADLINE_REFERENCES if c in rows and c in summary]
+    if not systems:
+        return None
+    groups = [("Masking systems", systems), ("Gold masking for reference", refs)]
+    fig, ax = plt.subplots(figsize=(8, 0.42 * (len(systems) + len(refs)) + 2.0))
+    y, ticks, labels = 0, [], []
+    for title, conds in groups:
+        if not conds:
+            continue
+        ax.text(-1, y - 0.15, title, fontsize=8.5, fontweight="bold", color=INK, ha="left", va="bottom",
+                transform=ax.transData)
+        y += 0.75
+        for c in conds:
+            recall, hidden = pct(summary[c]["mention_recall"]), 100 - pct(rows[c]["top1"])
+            ax.plot([hidden, recall], [y, y], color=LEADER, lw=2, solid_capstyle="round", zorder=2)
+            ax.plot([100 - pct(rows[c]["top1_high"]), 100 - pct(rows[c]["top1_low"])], [y, y],
+                    color=BLUE, lw=6, alpha=0.18, solid_capstyle="round", zorder=2)
+            dot(ax, recall, y, MUTED)
+            if c in second:
+                ax.plot([100 - pct(second[c]["top1"])], [y], "o", ms=8, mfc=SURFACE, mec=BLUE, mew=1.8,
+                        zorder=3)
+            dot(ax, hidden, y, BLUE)
+            ax.text(100 - pct(rows[c]["top1_high"]) - 1.5, y, f"{hidden:.0f}%", ha="right", va="center",
+                    fontsize=8, color=INK)
+            ticks.append(y)
+            labels.append(name(c))
+            y += 1
+        y += 0.35
+    ax.set_yticks(ticks, labels)
+    ax.set_ylim(y - 0.6, -0.6)
+    ax.grid(axis="y", visible=False)
+    percent_axis(ax, "x")
+    ax.set_xlabel("Name mentions masked, or documents whose target is not ranked first among 100 candidates")
+    handles = [plt.Line2D([], [], marker="o", ls="", ms=7, color=MUTED, mec=SURFACE, label="name mentions masked"),
+               plt.Line2D([], [], marker="o", ls="", ms=7, color=BLUE, mec=SURFACE,
+                          label="target not found: gpt-oss-120b"),
+               plt.Line2D([], [], marker="o", ls="", ms=7, mfc=SURFACE, mec=BLUE, mew=1.8,
+                          label=f"target not found: {SECOND_ATTACKER}")]
+    ax.legend(handles=handles, fontsize=8, loc="lower left", bbox_to_anchor=(0, 1.0), ncols=3)
+    fig.suptitle("The names are masked, the person is not", x=0.01, ha="left", fontsize=11,
+                 fontweight="bold")
+    fig.tight_layout(rect=(0, 0.035, 1, 1))
+    fig.text(0.01, 0.005, "Pale band: 95% interval over 146 documents (gpt-oss-120b).", fontsize=7.5,
+             color=QUIET, ha="left", va="bottom")
+    return fig
 
 def headline(data, n):
     rows, summary = reid(data, "balanced", n), {r["condition"]: r for r in data["summary"]}
@@ -239,7 +313,9 @@ def dropout(data):
     conds = [c for c in DROPS if c in rows and c in summary]
     if len(conds) < 2:
         return None
-    others = [c for c in ("gold_full", "gold_keep_patronymic", "gold_miss_one_oblique") if c in rows]
+    others = sorted((c for c in ("gold_full", "gold_keep_diminutive", "gold_keep_patronymic",
+                                 "gold_nominative_only", "gold_miss_one_oblique") if c in rows),
+                    key=lambda c: rows[c]["top1"])
     fig, (ax, right) = plt.subplots(1, 2, figsize=(10, 3.8), width_ratios=(1.5, 1))
     xs = [DROPS[c] for c in conds]
     ax.fill_between(xs, [pct(rows[c]["top1_low"]) for c in conds],
@@ -259,7 +335,7 @@ def dropout(data):
     ax.legend(fontsize=8, loc="upper left")
     ax.set_title("Risk against incomplete masking")
     interval_rows(right, [rows[c] for c in others], lambda c: BLUE)
-    right.set_title("A single leak")
+    right.set_title("One kind of name left open")
     right.set_xlabel("Target ranked first, N = 100")
     fig.tight_layout()
     return fig
@@ -439,7 +515,7 @@ def main_table(data):
     return "\n".join(lines) + "\n"
 
 
-FIGURES = {"headline_n100": lambda d: headline(d, 100), "headline_n10": lambda d: headline(d, 10),
+FIGURES = {"headline": recall_gap, "headline_n100": lambda d: headline(d, 100), "headline_n10": lambda d: headline(d, 10),
            "reid": reid_figure, "dropout": dropout, "k_buckets": k_buckets, "surrogates": surrogates,
            "gender": gender, "qi_types": qi_types,
            "lists": lists}
