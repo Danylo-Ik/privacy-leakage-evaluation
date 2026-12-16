@@ -1,15 +1,12 @@
-"""Compare models after running the same plans through each of them.
-
-    python data_understanding/generate.py data/full --limit 10 --model A --out data/bakeoff/a
-    python data_understanding/generate.py data/full --limit 10 --model B --out data/bakeoff/b
-    python data_understanding/bakeoff.py [data/bakeoff]
-"""
+"""Compare models by their generation pass rates.
+Usage: python data_understanding/bakeoff.py [data/bakeoff]"""
 import json
 import sys
 from pathlib import Path
 
 
 def summarize(log):
+    """Print pass rates, attempts and tokens per model."""
     docs = {}
     for e in log:
         docs.setdefault(e["doc_id"], []).append(e)

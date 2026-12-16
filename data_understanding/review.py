@@ -1,12 +1,5 @@
-"""Manual check of generated documents (DU-8). Protocol: docs/manual_check.md.
-
-Usage:
-    python data_understanding/review.py pick [DIR]      # review sheets + empty manual_check.csv
-    python data_understanding/review.py summary [DIR]   # results from the filled csv
-    python data_understanding/review.py fix [DIR]       # apply manual_fixes.jsonl to the gold
-
-DIR defaults to data/full. Sheets go to DIR/review/A.md and DIR/review/B.md.
-"""
+"""Manual check of generated documents: pick and render them, summarise the results, apply fixes.
+Usage: python data_understanding/review.py pick|summary|fix [DIR]"""
 import csv
 import json
 import random
@@ -34,6 +27,7 @@ SPAN_FIELDS = ["category", "id_type", "entity_id", "case", "name_part", "attr", 
 
 
 def retried_docs(data_dir):
+    """Find documents that needed more than one try."""
     log = data_dir / "generation_log.jsonl"
     if not log.exists():
         return set()
@@ -41,7 +35,7 @@ def retried_docs(data_dir):
 
 
 def pick(docs, retried, per_genre=PER_GENRE, seed=SEED):
-    """Doc ids per genre with a fixed seed; the first pick of each genre is a retried doc."""
+    """Choose documents per genre, including some that were retried."""
     rng = random.Random(seed)
     chosen = []
     for genre, n in per_genre.items():
@@ -66,7 +60,7 @@ def pick(docs, retried, per_genre=PER_GENRE, seed=SEED):
 
 
 def assign(doc_ids, genres, overlap=OVERLAP, seed=SEED):
-    """{reviewer: doc ids}, balanced by genre. `overlap` docs go to both reviewers."""
+    """Split the documents between two reviewers with some overlap."""
     ids = list(doc_ids)
     random.Random(seed).shuffle(ids)
     ids.sort(key=lambda i: genres[i])
@@ -83,6 +77,7 @@ def assign(doc_ids, genres, overlap=OVERLAP, seed=SEED):
 
 
 def label(s):
+    """Short label for a span."""
     parts = [s["entity_id"], s["category"], s["id_type"]]
     parts += [s[k] for k in ("case", "name_part") if s[k]]
     if s["attr"]:
@@ -93,6 +88,7 @@ def label(s):
 
 
 def tagged_text(doc):
+    """Show the text with every span bracketed and labelled."""
     out, pos = [], 0
     for s in sorted(doc["spans"], key=lambda s: s["start"]):
         out.append(doc["text"][pos:s["start"]])
@@ -103,12 +99,14 @@ def tagged_text(doc):
 
 
 def profile(p):
+    """Describe a person in one line."""
     return (f"{p['first_name']} {p['patronymic']} {p['surname']}, {p['gender']}, born {p['birth_year']}, "
             f"{p['settlement']} ({p['settlement_type']}), {p['oblast']} oblast, {p['occupation']}, "
             f"{p['family_status']}, children: {p['children']}, event: {p['event']}")
 
 
 def render(doc, person, plan, attempts, n, total):
+    """Write one document's review sheet."""
     lines = [f"## {n}/{total}. {doc['doc_id']} · {doc['genre']} · {doc['doc_year']}"
              f" · attempts: {attempts}", "",
              f"**Target E1:** {profile(person)}", ""]
@@ -141,10 +139,12 @@ def render(doc, person, plan, attempts, n, total):
 
 
 def person_spans(doc):
+    """Count the PERSON spans."""
     return sum(s["category"] == "PERSON" for s in doc["spans"])
 
 
 def cmd_pick(data_dir):
+    """Pick documents and write the sheets and the empty CSV."""
     docs = list(st.read_jsonl(data_dir / "gold_docs.jsonl"))
     by_id = {d["doc_id"]: d for d in docs}
     people = {p["person_id"]: p for p in st.load_population(data_dir / "population.csv")}
@@ -191,11 +191,13 @@ def cmd_pick(data_dir):
 
 
 def number(value):
+    """Read a number from a CSV cell."""
     value = (value or "").strip()
     return float(value) if value else None
 
 
 def read_sheet(path):
+    """Read the filled-in CSV."""
     rows = []
     with open(path, encoding="utf-8") as f:
         for r in csv.DictReader(f):
@@ -206,11 +208,12 @@ def read_sheet(path):
 
 
 def filled(r):
+    """Check whether a row has been reviewed."""
     return r["naturalness"] is not None
 
 
 def merge(rows):
-    """One row per doc. For docs seen twice, counts take the larger value and naturalness the mean."""
+    """Combine the two reviews of shared documents."""
     docs = {}
     for r in rows:
         if not filled(r):
@@ -226,7 +229,7 @@ def merge(rows):
 
 
 def agreement(rows):
-    """Share of overlap docs where both reviewers agree, per check (zero vs some)."""
+    """How often the two reviewers agree on shared documents."""
     seen = {}
     for r in rows:
         if filled(r):
@@ -244,6 +247,7 @@ def agreement(rows):
 
 
 def summary(rows):
+    """Compute the error rates."""
     docs = merge(rows)
     n = len(docs)
     if not n:
@@ -270,6 +274,7 @@ def summary(rows):
 
 
 def cmd_summary(data_dir):
+    """Print and save the summary."""
     rows = read_sheet(data_dir / "manual_check.csv")
     done = sum(filled(r) for r in rows)
     print(f"{done}/{len(rows)} rows filled")
@@ -298,6 +303,7 @@ def cmd_summary(data_dir):
 
 
 def find_span(doc, fix):
+    """Find a span by its offsets."""
     for s in doc["spans"]:
         if s["start"] == fix["start"] and s["end"] == fix["end"]:
             return s
@@ -305,7 +311,7 @@ def find_span(doc, fix):
 
 
 def apply_fix(doc, fix):
-    """Apply one fix to a gold doc in place. Returns False if the doc should be dropped."""
+    """Apply one fix to a document."""
     op = fix["op"]
     if op == "drop":
         return False
@@ -344,6 +350,7 @@ def apply_fix(doc, fix):
 
 
 def apply_fixes(docs, fixes):
+    """Apply all fixes to a copy of the documents."""
     by_doc = {}
     for f in fixes:
         by_doc.setdefault(f["doc_id"], []).append(f)
@@ -356,16 +363,16 @@ def apply_fixes(docs, fixes):
 
 
 def rebuild_conditions(data_dir, docs):
-    """Replace the gold_* rows of masked_docs.jsonl and keep the maskers' rows.
-    Maskers only see the text, which fixes don't change; conditions depend on the spans."""
+    """Rebuild the gold conditions and keep every other masked row."""
     sys.path.insert(0, str(HERE.parent / "model_training"))
     import conditions
     path = data_dir / "masked_docs.jsonl"
     keep = set(d["doc_id"] for d in docs)
     old = list(st.read_jsonl(path)) if path.exists() else []
-    systems = [r for r in old if not r["system_or_condition"].startswith("gold_")
-               and r["doc_id"] in keep]
-    rows = list(conditions.masked_rows(docs)) + systems
+    rebuilt = list(conditions.masked_rows(docs))
+    produced = {r["system_or_condition"] for r in rebuilt}
+    others = [r for r in old if r["system_or_condition"] not in produced and r["doc_id"] in keep]
+    rows = rebuilt + others
     with open(path, "w", encoding="utf-8") as f:
         for r in rows:
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
@@ -373,6 +380,7 @@ def rebuild_conditions(data_dir, docs):
 
 
 def cmd_fix(data_dir):
+    """Apply the fixes, rewrite the gold and rebuild the masked file."""
     gold, original = data_dir / "gold_docs.jsonl", data_dir / "gold_docs.generated.jsonl"
     if not original.exists():
         shutil.copy(gold, original)

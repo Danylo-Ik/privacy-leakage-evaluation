@@ -1,0 +1,7 @@
+system,real_miss_per_mention,real_expected_exposed,real_measured_exposed,synthetic_miss_per_mention,synthetic_rate_on_real_people,synthetic_measured_exposed
+rule,0.011,0.0352,0.014,0.0189,0.0593,0.0298
+spacy,0.019,0.0597,0.059,0.0408,0.1216,0.0815
+stanza,0.012,0.0383,0.035,0.0209,0.0653,0.0398
+ner13,0.026,0.0803,0.075,0.006,0.0193,0.0119
+llm,0.016,0.0506,0.038,0.0179,0.0563,0.0278
+ner13+llm,0.0,0.0,0.001,0.003,0.0097,0.006

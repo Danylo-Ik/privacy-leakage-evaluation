@@ -1,8 +1,5 @@
-"""Synthetic population (2,000 people) and the list of document targets.
-
-Usage: python data_understanding/population.py [OUT_DIR]   (default data/full)
-Writes population.csv and targets.csv.
-"""
+"""Make the fictional population and pick the targets with their look-alikes.
+Usage: python data_understanding/population.py [DIR]"""
 import csv
 import random
 import sys
@@ -88,6 +85,7 @@ STEMS = """
 
 
 def surname_type(surname):
+    """Tell which kind of ending a surname has."""
     s = surname
     if s.endswith(("енко", "єнко")):
         return "enko"
@@ -103,10 +101,12 @@ def surname_type(surname):
 
 
 def female_surname(male):
+    """Make the feminine form of a surname."""
     return male[:-2] + "а" if male.endswith("ий") else male
 
 
 def constructed_surnames():
+    """Build surnames from invented stems."""
     out = []
     for stem in STEMS:
         chuk = "ук" if stem[-1] in "чщ" else "юк"
@@ -115,7 +115,6 @@ def constructed_surnames():
     return [s for s in out if s not in real]
 
 
-# oblast: (weight, city, towns, villages)
 OBLASTS = {
     "Харківська": (1.5, "Харків", ["Чугуїв", "Ізюм", "Лозова"],
                    ["Безлюдівка", "Коротич", "Липці", "Слатине", "Руська Лозова", "Циркуни",
@@ -150,6 +149,7 @@ SIZE = {"city": 30, "town": 5, "village": 1.5}
 
 
 def settlements():
+    """List the places with their weights."""
     rows = []
     for oblast, (weight, city, towns, villages) in OBLASTS.items():
         places = [(city, "city")] + [(t, "town") for t in towns] + [(v, "village") for v in villages]
@@ -171,6 +171,7 @@ TARGETS_PER_EVENT = {"court_wage_claim": 25, "court_loan_claim": 25,
 
 
 def event_fits(event, occupation):
+    """Check that an event suits a person."""
     if event == "award_teacher_of_year":
         return occupation.startswith("вчитель")
     if event == "grant_farm":
@@ -181,7 +182,9 @@ def event_fits(event, occupation):
 
 
 class Generator:
+    """Makes people one at a time."""
     def __init__(self, seed=SEED):
+        """Set up the random generator."""
         self.rng = random.Random(seed)
         self.real = REAL_SURNAMES
         self.real_weights = [1 / (i + 10) for i in range(len(self.real))]
@@ -190,6 +193,7 @@ class Generator:
         self.used_names = {(t["first_name"], t["patronymic"], t["surname"]) for t in TARGETS}
 
     def surname(self, gender):
+        """Pick a surname."""
         if self.rng.random() < 0.3:
             male = self.rng.choice(self.made_up)
         else:
@@ -197,6 +201,7 @@ class Generator:
         return male if gender == "M" else female_surname(male)
 
     def name(self, gender):
+        """Pick a first name and patronymic."""
         while True:
             first = self.rng.choice(list(MALE if gender == "M" else FEMALE))
             father = MALE[self.rng.choice(list(MALE))]
@@ -207,6 +212,7 @@ class Generator:
                 return key
 
     def person(self, gender=None, birth_year=None, oblast=None, occupation=None):
+        """Make one person."""
         rng = self.rng
         gender = gender or ("F" if rng.random() < 0.52 else "M")
         first, patronymic, surname = self.name(gender)
@@ -229,7 +235,7 @@ class Generator:
 
 
 def make_population(n=N_PEOPLE, seed=SEED):
-    """Return (people, targets). Seed people P0001-P0008 come first, unchanged."""
+    """Make the people and pick the targets."""
     gen = Generator(seed)
     rng = gen.rng
     n_targets = sum(TARGETS_PER_EVENT.values())
@@ -264,6 +270,7 @@ def make_population(n=N_PEOPLE, seed=SEED):
 
 
 def write(out_dir):
+    """Write the population and targets files."""
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     people, targets = make_population()

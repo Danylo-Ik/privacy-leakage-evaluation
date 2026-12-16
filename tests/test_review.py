@@ -65,7 +65,7 @@ def test_summary(tmp_path):
          "extra_facts": "", "naturalness": 2},
         {**base, "reviewer": "B", "doc_id": "D2", "missed": 0, "case_wrong": 0,
          "extra_facts": "has a dog", "naturalness": 3},
-        {**base, "reviewer": "A", "doc_id": "D3"},  # not reviewed yet
+        {**base, "reviewer": "A", "doc_id": "D3"},
     ]
     write_sheet(tmp_path / "manual_check.csv", rows)
     s = review.summary(review.read_sheet(tmp_path / "manual_check.csv"))
@@ -96,7 +96,7 @@ def test_fixes_add_edit_delete_drop():
     added = new[1]
     assert text[added["start"]:added["end"]] == "Мар’янка" and added["start"] > text.index(".")
     assert added["owner"] == "E2" and added["edrsr_type"] == "ОСОБА"
-    assert docs[0]["spans"][0]["case"] == "nom"  # input untouched
+    assert docs[0]["spans"][0]["case"] == "nom"
     out = review.apply_fixes(out, [{"doc_id": "D1", "op": "delete", "start": added["start"],
                                     "end": added["end"]}])
     assert len(out[0]["spans"]) == 1
