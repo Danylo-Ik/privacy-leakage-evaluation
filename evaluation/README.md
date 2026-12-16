@@ -82,6 +82,16 @@ modal run evaluation/modal_attacks.py::fetch                             # copy 
 
 The results stay in the Modal volume `attack-results`. On the first run each attack file there starts as a copy of `data/full/attacks/`, and later runs continue it. A run that ends normally copies the files back into `data/full/attacks/`; after `--detach`, `fetch` does it. Model weights are kept in the volume `hf-cache`, so only the first start downloads them.
 
+A second attacker is chosen with `--model` (one of `MODELS` in `modal_attacks.py`); its files go to their own folder, so the main results are not mixed with it:
+
+```
+modal run --detach evaluation/modal_attacks.py::main --model RedHatAI/Llama-3.3-70B-Instruct-FP8-dynamic --conditions rule,gold_full
+modal run evaluation/modal_attacks.py::fetch --model RedHatAI/Llama-3.3-70B-Instruct-FP8-dynamic
+python evaluation/score.py data/full --attacks data/full/attacks_llama --out data/full/results_llama
+python evaluation/compare_attackers.py data/full            # both models side by side, N = 100
+python evaluation/compare_attackers.py data/full --n 10
+```
+
 ## Scoring
 
 ```
