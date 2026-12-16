@@ -47,6 +47,15 @@ Entity-level recall is stricter than mention-level recall, but both count names.
 
 The same holds among the NER systems. NER-UK 13-class has the highest name recall of the single systems (99.4\%) and Stanza is close (97.9\%), but the attacker finds 38.4\% and 56.8\%. The gap follows the share of documents with $k = 1$ (6.2\% and 28.1\%), that is, the quasi-identifiers each system happens to mask. Adding the LLM masker to NER-UK raises QI recall to 80.5\%, leaves no document with $k = 1$ and lowers top-1 to 25.3\%, the lowest of all systems; it is still almost twice the 13.7\% of full gold masking.
 
+\paragraph{A second attacker.} Llama~3.3~70B, which answers without a reasoning step, orders the 17 versions of \cref{fig:attackers} almost as gpt-oss-120b does (Spearman rank correlation 0.87 at $N = 100$, 0.92 at $N = 10$). The registry policy still leaves 41.1\% of the targets findable against 5.5\% with everything masked, and the LLM masker still protects better than the rule-based one (11.0\% and 17.1\%, with overlapping intervals). The level differs. Where a name is left open, Llama finds nearly as many targets (one oblique-case name: 51.4\% against 74.0\%); where only quasi-identifiers remain, it finds between a seventh and a half as many (rule-based 17.1\% against 61.6\%, registry policy 41.1\% against 83.6\%, patronymic 9.6\% against 65.8\%). Combining several weak facts to pick one profile out of 100 is what the reasoning model does better, so the risk that quasi-identifiers carry grows with the attacker's strength, while the conclusion about recall does not change.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.8\linewidth]{attackers_n100}
+\caption{Top-1 at $N = 100$ of the two attackers on the 16 main versions and without the document; bars are 95\% intervals, the diagonal marks equal success.}
+\label{fig:attackers}
+\end{figure}
+
 \subsection{Real data}
 % Mention vs entity recall of every system on the 240 test decisions (task evaluate.py and our
 % recall, by case), real mentions per person (3.3 vs 2.0 in the synthetic data).

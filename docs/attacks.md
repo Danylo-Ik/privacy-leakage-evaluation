@@ -43,6 +43,7 @@ Balanced lists are still not at chance: a list of 10 holds three to five groups.
 ## Attacker
 
 - **Model:** `openai/gpt-oss-120b`, served with vLLM 0.33 on one A100 80 GB, 16k context, up to 8,000 tokens per reply including reasoning. It is neither the generator of the documents (Gemma 4 31B) nor the model behind the LLM masker (Qwen3-32B).
+- **Second attacker:** Llama 3.3 70B in FP8 (`RedHatAI/Llama-3.3-70B-Instruct-FP8-dynamic`), vLLM 0.33 on one H200, same prompts, lists and settings, on the 16 main versions. It answers without a reasoning step. Its rows are in `data/full/attacks_llama/` and are scored separately.
 - **Prompts:** `docs/prompts/attack_reid_v1.md` and `attack_attr_v1.md`. They say who the main person is (the claimant, the subject of the article, the author of the post), what placeholders look like, and that names can appear in any case, as a patronymic, a diminutive, initials or a Russian spelling. The genre, the document year and the masker are not given. Candidates carry labels (`C001`…), not person ids.
 - **Sampling:** temperature 0. A reply that is unreadable, too short or names a label outside the list is repeated up to twice at 0.7. A label outside the list keeps its place in the ranking as a miss. Of 7,446 calls, 42 needed a second attempt and none stayed unreadable.
 - **Prompt choices** were made on the 30-document sample and frozen before the full run. The reply limit was raised from 4,000 to 8,000 tokens there, because at N = 100 several replies ended in the middle of the reasoning.
@@ -58,7 +59,7 @@ Code: `evaluation/candidates.py`, `prompts.py`, `run_attacks.py`, `score.py`, `p
 ## Limitations
 
 - **Closed world.** The target is always in the list and the profiles are complete.
-- **One attacker model.** A stronger one could extract more, so the results are a lower bound for this threat model.
+- **Two attacker models.** They agree on the order of the versions but not on the level: without a reasoning step Llama 3.3 70B finds between a seventh and a half as many targets where only quasi-identifiers remain. A stronger model could extract more still, so the results are a lower bound for this threat model.
 - **Not fully deterministic.** Repeated runs at temperature 0 differ by a few documents.
 - **Synthetic text.** The documents are short and come from one generator.
 - **Profiles contain the event.** This is what makes a document about a lawsuit or an award traceable; an attacker without such records would do worse.

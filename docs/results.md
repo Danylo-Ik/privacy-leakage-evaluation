@@ -157,6 +157,40 @@ Of the single systems, the LLM masker (35.6%) and NER-UK 13-class (38.4%) protec
 
 None of the systems hides gender (89.0–96.6%). Stanza leaves the occupation recoverable in 70.5% of the documents, NER-UK 13-class in 36.3%.
 
+## A second attacker
+
+Llama 3.3 70B (FP8, `RedHatAI/Llama-3.3-70B-Instruct-FP8-dynamic`) attacked the 16 main versions with the same prompts and lists. Unlike gpt-oss-120b it answers without reasoning first. Tables: `data/full/results_llama/`.
+
+| Version | gpt-oss-120b | Llama 3.3 70B | Llama, N = 10 |
+|---|---|---|---|
+| no document | 0.0 | 2.1 [0.0–4.8] | 20.5 |
+| all masked | 13.7 | 5.5 [2.1–9.6] | 47.9 |
+| NER-UK 13 + LLM | 25.3 | 6.8 [2.7–11.0] | 47.3 |
+| LLM masker | 35.6 | 11.0 [6.2–16.4] | 56.2 |
+| NER-UK 13-class | 38.4 | 11.6 [6.8–17.1] | 61.6 |
+| Stanza NER | 56.8 | 15.1 [9.6–20.5] | 65.1 |
+| spaCy NER | 59.6 | 20.5 [14.4–26.7] | 70.5 |
+| rule-based | 61.6 | 17.1 [11.6–23.3] | 67.1 |
+| patronymic left | 65.8 | 9.6 [5.5–14.4] | 78.8 |
+| 5% left open | 35.6 | 18.5 [12.3–25.3] | 54.1 |
+| 10% left open | 46.6 | 23.3 [16.4–30.8] | 65.1 |
+| 20% left open | 67.8 | 43.8 [35.6–52.1] | 80.8 |
+| 40% left open | 88.4 | 72.6 [65.1–79.5] | 97.9 |
+| one oblique name left | 74.0 | 51.4 [43.2–59.6] | 91.8 |
+| registry policy | 83.6 | 41.1 [33.6–49.3] | 89.7 |
+| DI only | 85.6 | 43.2 [34.9–51.4] | 88.4 |
+| unmasked text | 99.3 | 96.6 [93.2–99.3] | 100 |
+
+Top-1 at N = 100 unless stated.
+
+The order of the versions holds: the Spearman rank correlation over the 17 rows is 0.87 at N = 100 and 0.92 at N = 10. Registry-style masking still leaves 41.1% of the targets findable against 5.5% with everything masked, and the LLM masker still protects better than the rule-based one (11.0% and 17.1%, with overlapping intervals).
+
+The level does not hold. Llama finds between a seventh and a half as many targets as gpt-oss-120b wherever the names are masked and only quasi-identifiers remain (rule-based 61.6% → 17.1%, registry policy 83.6% → 41.1%, patronymic 65.8% → 9.6%), but nearly as many where a name is left open (one oblique name 74.0% → 51.4%, 40% left open 88.4% → 72.6%). Matching a name is easy; combining several quasi-identifiers to pick one of 100 profiles is what the reasoning model does better. The size of the risk that quasi-identifiers carry therefore depends on the attacker, and the gpt-oss-120b numbers are the closer of the two to an upper bound.
+
+Gender is found as easily: 98.6% of the fully masked documents (gpt-oss-120b: 91.8%).
+
+![Two attackers](../data/full/results_llama/figures/attackers_n100.png)
+
 ## Lists of random people
 
 On lists filled with random people the same texts look far less protected: fully masked documents give 41.1% instead of 13.7% at N = 100, and 91.8% instead of 70.5% at N = 10. The rule-based masker moves from 61.6% to 68.5%. With such lists, part of the measured risk would come from the list and not from the text.
@@ -164,5 +198,5 @@ On lists filled with random people the same texts look far less protected: fully
 ## Limitations
 
 - **A strong, closed-world attacker** with complete profiles; see `attacks.md`.
-- **One attacker model and 146 short synthetic documents.** The comparison between versions carries over better than the absolute numbers.
+- **Two attacker models and 146 short synthetic documents.** The comparison between versions carries over between the attackers (rank correlation 0.87), the absolute numbers do not.
 - **Unannotated context.** Cues outside the spans are part of every result, including the fully masked texts. The manual check found 0.7 missed items per 100 spans, so a small part of the 13.7% may come from annotation gaps that are still open.
